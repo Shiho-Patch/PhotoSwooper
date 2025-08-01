@@ -51,18 +51,32 @@ fun InfoRow(
             modifier = Modifier
                 .padding(horizontal = dimensionResource(R.dimen.padding_medium))
                 .fillMaxWidth()
+                .padding(
+                    start = dimensionResource(R.dimen.padding_medium),
+                    end = dimensionResource(R.dimen.padding_medium),
+                    top = dimensionResource(R.dimen.padding_medium),
+                    bottom = dimensionResource(R.dimen.padding_small)
+                )
         ) {
-            Text(
-                text = currentPhoto?.title ?: "Title",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier
-                    .padding(
-                        start = dimensionResource(R.dimen.padding_medium),
-                        end = dimensionResource(R.dimen.padding_medium),
-                        top = dimensionResource(R.dimen.padding_medium),
-                        bottom = dimensionResource(R.dimen.padding_small)
-                    )
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = currentPhoto?.title ?: "Title",
+                    style = MaterialTheme.typography.titleMedium,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier
+
+                )
+                Icon(
+                    painterResource(R.drawable.pencil_simple_line),
+                    contentDescription = "Change album / file path",
+                    modifier = Modifier
+                        .size(20.dp)
+                )
+            }
             val bodyMediumWithShadow = MaterialTheme.typography.bodyMedium.copy(
                 shadow = Shadow(blurRadius = 0.5f)
             )
@@ -120,17 +134,33 @@ fun InfoRow(
             }
             Row(
                 horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Info(
                     title = "Album",
                     icon = painterResource(R.drawable.books),
                     value = {
-                        Text(
-                            currentPhoto?.album ?: nullValue,
-                            style = bodyMediumWithShadow
-                        )
-                    }
+                        Row {
+                            Text(
+                                currentPhoto?.album ?: nullValue,
+                                style = bodyMediumWithShadow,
+                                textDecoration = if (currentPhoto?.album != null) TextDecoration.Underline
+                                else TextDecoration.None,
+                                maxLines = 1,
+                                overflow = TextOverflow.MiddleEllipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                painterResource(R.drawable.pencil_simple_line),
+                                contentDescription = "Change album / file path",
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .weight(0.2f)
+                            )
+                        }
+                    },
+                    modifier = Modifier.weight(1.5f)
                 )
                 Info(
                     title = "Resolution",
@@ -165,10 +195,11 @@ fun Info(
     title: String,
     icon: Painter,
     value: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(dimensionResource(R.dimen.padding_small))
+        modifier = modifier.padding(dimensionResource(R.dimen.padding_small))
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
