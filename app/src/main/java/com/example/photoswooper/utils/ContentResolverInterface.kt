@@ -36,7 +36,7 @@ class ContentResolverInterface(
     ) {
         // TODO("Change so that MediaStore.Images changes to MediaStore.Videos for video types")
         // TODO("Automatically add unset photos from app database before fetching from MediaStore")
-        var numPhotosAdded = 0
+        val photosAdded = mutableSetOf<Photo>()
 
         val mediaStoreUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -97,11 +97,9 @@ class ContentResolverInterface(
                     TODO("VERSION.SDK_INT < TIRAMISU")
                 }
 
-                if (numPhotosAdded <= numPhotos) {
-                    val findPhotoByHash = dao.findByHash(fileHash)
-                    val findById = dao.findByMediaStoreId(fetchedId)
+                if (photosAdded.size <= numPhotos) {
 
-                    /* Define function to add photo to photos list & database (for later use) */
+                    /** Add photo to the UI's photo list & database */
                     fun addPhoto() {
                         /* Decide which date to use */
                         val lastModified = File(fetchedAbsoluteFilePath).lastModified()
@@ -144,7 +142,7 @@ class ContentResolverInterface(
                             fileHash = fileHash
                         )
 
-                        numPhotosAdded += 1
+                        photosAdded.add(photoToAdd)
                         onAddPhoto(photoToAdd)
                         Log.d("MediaStore", "Added photo with id $fetchedId")
                         CoroutineScope(Dispatchers.IO).launch {
@@ -152,9 +150,13 @@ class ContentResolverInterface(
                         }
                     }
 
+                    val findPhotoByHash = dao.findByHash(fileHash)
+                    val findById = dao.findByMediaStoreId(fetchedId)
+                    val findPhotoInSession = photosAdded.find { it.fileHash == fileHash || it.id == fetchedId }
+
                     when {
                         /* Photo MediaStore ID is in the database AND has been swiped (DELETE OR KEEP) */
-                        (findById != null && findById.status != PhotoStatus.UNSET) -> { file?.close() }
+                        (findPhotoInSession != null && findById != null && findById.status != PhotoStatus.UNSET) -> {  }
                         /* Photo is in the database but its MediaStore ID has changed.
                         * This will therefore 1. update the MediaStore ID. 2. if the status is UNSET, add the photo */
                         (findPhotoByHash != null) -> {
