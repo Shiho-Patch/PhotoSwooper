@@ -739,7 +739,8 @@ fun ExcludedDirectoriesPreferenceEditor(
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_xsmall)),
-                        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_xsmall))
+                        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_xsmall)),
+                        maxItemsInEachRow = 1
                     ) {
                         for (directory in excludedDirectories) {
                             InputChip(
