@@ -233,7 +233,9 @@ class ContentResolverInterface(
 
                 /* Decide album to use */
                 val album =
-                    fetchedAlbum ?: fetchedAbsoluteFilePath.substringBeforeLast("/").substringAfterLast("/")
+                    if (fetchedAlbum.isNullOrBlank())
+                        fetchedAbsoluteFilePath.substringBeforeLast("/").substringAfterLast("/")
+                    else fetchedAlbum
 
                 // Check all conditions for media to be added, before then calling addMedia() to add it
 
@@ -284,7 +286,7 @@ class ContentResolverInterface(
                     type = type,
                     id = fetchedId,
                     size = fetchedSize,
-                    album = fetchedAlbum,
+                    album = album,
                     description = fetchedDescription,
                     displayName = fetchedDisplayName,
                     resolution = fetchedResolution,
