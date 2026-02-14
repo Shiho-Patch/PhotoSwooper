@@ -8,11 +8,14 @@ package com.example.photoswooper.ui.view
 
 import android.content.Intent
 import android.icu.util.Calendar
+import android.net.Uri
 import android.os.Build
 import android.os.Build.VERSION.SDK_INT
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
@@ -41,6 +44,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -78,6 +82,9 @@ import com.example.photoswooper.R
 import com.example.photoswooper.data.BooleanPreference
 import com.example.photoswooper.data.IntPreference
 import com.example.photoswooper.data.LongPreference
+import com.example.photoswooper.data.StringPreference
+import com.example.photoswooper.data.deserializeDirectoryList
+import com.example.photoswooper.data.serializeDirectoryList
 import com.example.photoswooper.dataStore
 import com.example.photoswooper.ui.components.DropdownFilterChip
 import com.example.photoswooper.utils.DataStoreInterface
@@ -249,6 +256,9 @@ fun PreferencesScreen(
                     BooleanPreferenceEditor(
                         dataStoreInterface = dataStoreInterface,
                         preference = BooleanPreference.SKIP_REVIEW,
+                    )
+                    ExcludedDirectoriesPreferenceEditor(
+                        dataStoreInterface = dataStoreInterface,
                     )
                     /* Pause background media when video starts playing */
                     BooleanPreferenceEditor(
@@ -637,6 +647,132 @@ fun FooterItem(
             )
         }
     }
+}
+
+@Composable
+fun ExcludedDirectoriesPreferenceEditor(
+    dataStoreInterface: DataStoreInterface
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val excludedDirectoriesRaw by dataStoreInterface
+        .getStringSettingValue(StringPreference.EXCLUDED_DIRECTORIES.setting)
+        .collectAsState(initial = "")
+    val excludedDirectories = remember(excludedDirectoriesRaw) {
+        deserializeDirectoryList(excludedDirectoriesRaw)
+    }
+
+    fun updateExcludedDirectories(newDirectories: List<String>) {
+        CoroutineScope(Dispatchers.IO).launch {
+            dataStoreInterface.setStringSettingValue(
+                setting = StringPreference.EXCLUDED_DIRECTORIES.setting,
+                newValue = serializeDirectoryList(newDirectories)
+            )
+        }
+    }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { result ->
+        if (result != null) {
+            val selectedDirectory = Uri.decode(result.toString()).substringAfterLast(":").trim().trim('/')
+
+            if (selectedDirectory.isBlank()) {
+                if (SDK_INT >= Build.VERSION_CODES.R)
+                    view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                Toast.makeText(
+                    context,
+                    R.string.excluded_folders_choose_specific,
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@rememberLauncherForActivityResult
+            }
+
+            val alreadyAdded = excludedDirectories.any { it.equals(selectedDirectory, ignoreCase = true) }
+            if (alreadyAdded) {
+                Toast.makeText(
+                    context,
+                    R.string.excluded_folders_already_added,
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                updateExcludedDirectories(excludedDirectories + selectedDirectory)
+                if (SDK_INT >= Build.VERSION_CODES.R)
+                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            }
+        }
+    }
+
+    ListItem(
+        leadingContent = {
+            Icon(
+                painter = painterResource(R.drawable.books),
+                contentDescription = null
+            )
+        },
+        headlineContent = { Text(stringResource(R.string.excluded_folders_title)) },
+        supportingContent = {
+            Column(
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+            ) {
+                Text(stringResource(R.string.excluded_folders_desc))
+                OutlinedButton(
+                    onClick = {
+                        folderPickerLauncher.launch(null)
+                    }
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.books),
+                        contentDescription = null,
+                        modifier = Modifier.size(dimensionResource(R.dimen.small_icon))
+                    )
+                    Text(
+                        stringResource(R.string.excluded_folders_add_button),
+                        modifier = Modifier.padding(start = dimensionResource(R.dimen.padding_small))
+                    )
+                }
+                if (excludedDirectories.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.excluded_folders_hint),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_xsmall)),
+                        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_xsmall))
+                    ) {
+                        for (directory in excludedDirectories) {
+                            InputChip(
+                                selected = true,
+                                onClick = {
+                                    updateExcludedDirectories(excludedDirectories.filterNot {
+                                        it.equals(directory, ignoreCase = true)
+                                    })
+                                    if (SDK_INT >= Build.VERSION_CODES.R)
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                },
+                                label = { Text(directory) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.books),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(dimensionResource(R.dimen.xsmall_icon))
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.x),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(dimensionResource(R.dimen.xsmall_icon))
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    )
 }
 
 /** Composable function containing a list item that displays info about a boolean preference, and a switch to toggle it
