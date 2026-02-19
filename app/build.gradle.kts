@@ -14,7 +14,8 @@ room {
 android {
     namespace = "com.example.photoswooper"
     compileSdk = 36
-    // For reproducible builds (https://izzyondroid.org/docs/reproducibleBuilds/DebugFailedRBs/#native-library-stripping)
+    // Disable stripping for reproducible builds
+    // (https://izzyondroid.org/docs/reproducibleBuilds/DebugFailedRBs/#native-library-stripping)
     packaging {
         jniLibs.keepDebugSymbols.add("**/*.so")
     }

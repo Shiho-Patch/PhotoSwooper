@@ -495,10 +495,7 @@ class MainViewModel(
     fun onDeletion(deletedMediaUris: List<Uri>, deletionCancelled: Boolean = false) {
         /* If at least one media item was successfully deleted and android version != 10 */
         if (deletedMediaUris.isNotEmpty()) {
-            if (Build.VERSION.SDK_INT != Build.VERSION_CODES.Q) // Prevents spam of Toasts to user
-                makeToast("${deletedMediaUris.size}/${getMediaToDelete().size} items successfully deleted")
-            else if (deletedMediaUris.size == getMediaToDelete().size)
-                makeToast("All selected items deleted")
+            makeToast("${deletedMediaUris.size}/${getMediaToDelete().size} items successfully deleted")
             /* Update database & hide media in UI*/
             val deletedMediaItems = _uiState.value.mediaItems.filter { deletedMediaUris.contains(it.uri) }
             CoroutineScope(Dispatchers.IO).launch {
@@ -530,10 +527,7 @@ class MainViewModel(
                 CoroutineScope(Dispatchers.IO).launch { checkPermissions { resetAndGetNewMediaItems() } }
         } else {
             if (deletionCancelled) {
-                if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q)
-                    makeToast("Please click 'Allow' on each popup to delete the selected items")
-                else
-                    makeToast("Deletion cancelled")
+                makeToast("Deletion cancelled")
             } else
                 makeToast("Deletion unsuccessful, please check permissions.")
         }
