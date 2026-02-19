@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Build.VERSION.SDK_INT
 import android.text.format.Formatter.formatShortFileSize
 import android.view.HapticFeedbackConstants
+import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -100,6 +101,13 @@ fun InfoRow(
             "Album",
             iconPainterId = R.drawable.books,
             value = currentMedia?.album,
+            action = {
+                Toast.makeText(
+                    context,
+                    currentMedia?.filePath,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         ),
         InfoData(
             "Resolution",

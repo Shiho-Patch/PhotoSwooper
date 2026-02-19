@@ -32,6 +32,18 @@ enum class MediaStatus(@param:DrawableRes val iconDrawableId: Int) {
     HIDE(R.drawable.check) // Used when an item is deleted so shouldnt be attempted to be fetched
 }
 
+/**
+ * Class used within the application for media currently in the list to be swiped on
+ *
+ * @param id The ID of the media, as assigned by MediaStore
+ * @param uri The uri for the media in the MediaStore.
+ * @param fileHash The calculated fileHash of the media file (currently unused due to memory usage issues. See [com.example.photoswooper.utils.calculateMediaHash])
+ * @param location The geographical location where the photo/video was taken. Stored in an array as [lat, long]
+ * @param filePath The absolute filepath of the media file
+ * @param title The title of the media file, usually just set as the file name
+ * @param resolution The resolution of the photo/video stored as a string e.g. 1920x1080
+ * @param decodingError Whether an error has occurred when trying to load/display the media to the user in [com.example.photoswooper.ui.components.SwipeableMediaWithIndicatorIcons]
+ * */
 @Parcelize
 data class Media(
     val id: Long,
@@ -42,6 +54,7 @@ data class Media(
     val type: MediaType,
     val location: DoubleArray?,
     val album: String?,
+    val filePath: String?,
     val description: String?,
     val title: String?,
     val resolution: String?,

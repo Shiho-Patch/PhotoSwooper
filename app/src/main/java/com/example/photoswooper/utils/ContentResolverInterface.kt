@@ -394,6 +394,7 @@ class ContentResolverInterface(
             type = type,
             location = latLong,
             album = album,
+            filePath = absoluteFilePath,
             description = description,
             title = displayName,
             resolution = resolution,
