@@ -9,34 +9,34 @@ package com.example.photoswooper.ui.components
 import android.content.res.Resources
 import android.os.Build
 import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateOffsetAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.anchoredDraggable
+import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.snapTo
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -57,6 +57,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -94,6 +95,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
+/** Shrinking multiplier to apply to the media whilst it is being dragged/swiped  */
+const val imageScaleWhileDragging = 0.8f
 
 /**
  * Composable function containing a swipeable & zoomable image, with icons behind it showing what each swipe does
@@ -140,6 +143,7 @@ fun SwipeableMediaWithIndicatorIcons(
     val animatedOffset = animateOffsetAsState(zoomOffset)
     val animatedScale = animateFloatAsState(targetValue = zoomScale)
     val swipingEnabled = zoomScale == 1f
+    var currentlySwiping by remember { mutableStateOf(false) }
 
     // Show "reset zoom" button if currently zooming
     val resetZoomButtonScale: Float by animateFloatAsState(
@@ -161,105 +165,100 @@ fun SwipeableMediaWithIndicatorIcons(
         }
     }
 
+    val draggableInteractionSource = remember { MutableInteractionSource() }
     /* State of media's dragged position (dragging photo/video left/right) */
-    val anchoredDraggableState = remember {
+    val horizontalAnchoredDraggableState = remember {
         AnchoredDraggableState(
-            initialValue = DragAnchors.Center,
+            initialValue = HorizontalDragAnchors.Center,
             anchors = DraggableAnchors {
-                DragAnchors.Left at DragAnchors.Left.offset
-                DragAnchors.Center at DragAnchors.Center.offset
-                DragAnchors.Right at DragAnchors.Right.offset
+                HorizontalDragAnchors.Left at HorizontalDragAnchors.Left.offset
+                HorizontalDragAnchors.Center at HorizontalDragAnchors.Center.offset
+                HorizontalDragAnchors.Right at HorizontalDragAnchors.Right.offset
+            },
+        )
+    }
+    /* State of media's vertically dragged position */
+    val verticalAnchoredDraggableState = remember {
+        AnchoredDraggableState(
+            initialValue = VerticalDragAnchors.Center,
+            anchors = DraggableAnchors {
+                VerticalDragAnchors.Top at VerticalDragAnchors.Top.offset
+                VerticalDragAnchors.Center at VerticalDragAnchors.Center.offset
+                VerticalDragAnchors.Bottom at VerticalDragAnchors.Bottom.offset
             },
         )
     }
 
     /* When user drags to one of the anchors, without releasing yet */
-    LaunchedEffect(anchoredDraggableState) {
-        snapshotFlow { anchoredDraggableState.targetValue }
+    LaunchedEffect(horizontalAnchoredDraggableState) {
+        snapshotFlow { horizontalAnchoredDraggableState.targetValue }
             .collectLatest { position ->
                 // Only perform haptic feedback if media is visible
                 if (viewModel.animatedMediaScale.value != 0f) {
-                    when (position) {
-                        DragAnchors.Left -> {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-                                view.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
-                            delay(1000)
-                            displayDeleteHint = true
-                        }
-
-                        DragAnchors.Center -> {
-                            if (
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-                                && anchoredDraggableState.settledValue == DragAnchors.Center
-                            )
-                                view.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE)
-                            displayKeepHint = false
-                            displayDeleteHint = false
-                        }
-
-                        DragAnchors.Right -> {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-                                view.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
-                            delay(1000)
-                            displayKeepHint = true
-                        }
-                    }
-                }            }
+                    onHorizontalTargetAnchorChange(
+                        position,
+                        horizontalAnchoredDraggableState,
+                        view,
+                        { displayDeleteHint = it },
+                        { displayKeepHint = it }
+                    )
+                }
+            }
     }
 
     /* When user releases drag motion */
-    LaunchedEffect(anchoredDraggableState) {
-        snapshotFlow { anchoredDraggableState.settledValue }
+    LaunchedEffect(horizontalAnchoredDraggableState) {
+        snapshotFlow { horizontalAnchoredDraggableState.settledValue }
             .collectLatest { position ->
                 when (position) {
-                    DragAnchors.Left -> {
+                    HorizontalDragAnchors.Left -> {
                         viewModel.markItem(MediaStatus.DELETE)
                         viewModel.animatedMediaScale.snapTo(0f)
                         viewModel.next()
-                        anchoredDraggableState.snapTo(
-                            DragAnchors.Center,
+                        horizontalAnchoredDraggableState.snapTo(
+                            HorizontalDragAnchors.Center,
                         )
                     }
 
-                    DragAnchors.Right -> {
+                    HorizontalDragAnchors.Right -> {
                         viewModel.markItem(MediaStatus.KEEP)
                         viewModel.animatedMediaScale.snapTo(0f)
                         viewModel.next()
-                        anchoredDraggableState.snapTo(
-                            DragAnchors.Center
+                        horizontalAnchoredDraggableState.snapTo(
+                            HorizontalDragAnchors.Center
                         )
                     }
 
                     else -> { /* Maybe add a markPhotoUnset() function if necessary? */
                     }
                 }
+                verticalAnchoredDraggableState.animateTo(
+                    VerticalDragAnchors.Center,
+                )
             }
     }
     
     /* Animate image size & alpha depending on how far the user has swiped */
-    LaunchedEffect(anchoredDraggableState.requireOffset()) {
-        if (!reduceAnimations) {
+    LaunchedEffect(horizontalAnchoredDraggableState.requireOffset()) {
+        if (!reduceAnimations && currentlySwiping) {
             if (uiState.mediaReady) // This prevents interference with entry animation
-                viewModel.animatedMediaScale.snapTo(
-                    ((1.25f - (anchoredDraggableState.requireOffset().absoluteValue) / DragAnchors.Right.offset / 2f))
-                        .coerceIn(0.8f, 1f),
-                )
-            alphaValue = 3 * (1f - anchoredDraggableState.requireOffset().absoluteValue / DragAnchors.Right.offset)
+                coroutineScope.launch {
+                    viewModel.animatedMediaScale.animateTo(
+                        ((1 - (horizontalAnchoredDraggableState.requireOffset().absoluteValue) / HorizontalDragAnchors.Right.offset.div(2)))
+                            .coerceIn(0.5f, imageScaleWhileDragging),
+                        animationSpec = defaultEntryAnimationSpec
+                    )
+                }
+            alphaValue =
+                3 * (1f - horizontalAnchoredDraggableState.requireOffset().absoluteValue / HorizontalDragAnchors.Right.offset)
                 .coerceIn(0f, 1f)
         }
-        indicatorIconsAlpha = 2 * (anchoredDraggableState.requireOffset().absoluteValue / DragAnchors.Right.offset)
+        indicatorIconsAlpha =
+            2 * (horizontalAnchoredDraggableState.requireOffset().absoluteValue / HorizontalDragAnchors.Right.offset)
             .coerceIn(0f, 1f)
     }
 
     Box(contentAlignment = Alignment.Center) {
-        // If swiping, show indicators in the background
-        if (swipingEnabled)
-            IndicatorIconRow(
-                anchoredDraggableState.targetValue,
-                displayKeepHint = displayKeepHint,
-                displayDeleteHint = displayDeleteHint,
-                modifier = Modifier.alpha(indicatorIconsAlpha)
-            )
         if (!uiState.mediaReady)
             CircularProgressIndicator()
         /* Swipeable box containing video or image */
@@ -316,23 +315,55 @@ fun SwipeableMediaWithIndicatorIcons(
                 .graphicsLayer {
                     scaleX = animatedScale.value
                     scaleY = animatedScale.value
-                    translationX = animatedOffset.value.x + anchoredDraggableState.requireOffset()
-                    translationY = animatedOffset.value.y
+                    translationX = animatedOffset.value.x + horizontalAnchoredDraggableState.requireOffset()
+                    translationY = animatedOffset.value.y + verticalAnchoredDraggableState.requireOffset()
                     transformOrigin = TransformOrigin(0f, 0f)
                 }
                 .then(
                     // Only enable swiping when not zoomed
+                    // TODO: Use horizontal anchored draggable first, then switch to manual drag when they hold on "keep", animating the media to the user's pointer input and allowing them to drag the media into an album
                     if (swipingEnabled) {
                         zoomOffset = Offset.Zero
                         Modifier
-                            .anchoredDraggable(
-                                state = anchoredDraggableState,
-                                orientation = Orientation.Horizontal,
-                                flingBehavior = AnchoredDraggableDefaults.flingBehavior(
-                                    anchoredDraggableState,
-                                    animationSpec = tween(100),
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = {
+                                        coroutineScope.launch {
+                                            viewModel.animatedMediaScale.animateTo(
+                                                imageScaleWhileDragging,
+                                                animationSpec = defaultEntryAnimationSpec
+                                            )
+                                        }
+                                        currentlySwiping = true
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        horizontalAnchoredDraggableState.dispatchRawDelta(dragAmount.x)
+                                        verticalAnchoredDraggableState.dispatchRawDelta(dragAmount.y)
+                                    },
+                                    onDragEnd = {
+                                        coroutineScope.launch { horizontalAnchoredDraggableState.settle(tween(100)) }
+                                        coroutineScope.launch { verticalAnchoredDraggableState.settle(tween(100)) }
+                                        coroutineScope.launch {
+                                            viewModel.animatedMediaScale.animateTo(
+                                                1f,
+                                                animationSpec = defaultEntryAnimationSpec
+                                            )
+                                        }
+                                        currentlySwiping = false
+                                    },
+                                    onDragCancel = {
+                                        coroutineScope.launch { horizontalAnchoredDraggableState.settle(tween(100)) }
+                                        coroutineScope.launch { verticalAnchoredDraggableState.settle(tween(100)) }
+                                        coroutineScope.launch {
+                                            viewModel.animatedMediaScale.animateTo(
+                                                1f,
+                                                animationSpec = defaultEntryAnimationSpec
+                                            )
+                                        }
+                                        currentlySwiping = false
+                                    },
                                 )
-                            )
+                            }
                     } else {
                         Modifier
                     }
@@ -340,7 +371,22 @@ fun SwipeableMediaWithIndicatorIcons(
 
         ) {
             // Container setting scale of either the photo or video
-                Box (Modifier.scale(viewModel.animatedMediaScale.value)) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .scale(viewModel.animatedMediaScale.value)
+                    .clip(
+                        RoundedCornerShape(
+                            animateDpAsState(
+                                if (currentlySwiping)
+                                    12.dp
+                                else
+                                    0.dp
+                            ).value
+                        )
+                    )
+                    .wrapContentSize()
+            ) {
                     if (currentMediaItem?.decodingError == null) {
                         when (media.type) {
                             MediaType.PHOTO -> {
@@ -350,7 +396,9 @@ fun SwipeableMediaWithIndicatorIcons(
                                     contentDescription = null,
                                     onSuccess = {
                                         /* TODO("Adjust animation when undoing - enter from side they were swiped to") */
-                                        viewModel.onMediaLoaded()
+                                        viewModel.onMediaLoaded(
+                                            it.result.image.width / it.result.image.height.toFloat() // FIXME: This will not work after undoing a swipe
+                                        )
                                     },
                                     onError = { error ->
                                         viewModel.onMediaError(
@@ -360,7 +408,7 @@ fun SwipeableMediaWithIndicatorIcons(
                                     },
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier
-                                        .fillMaxSize()
+                                        .fillMaxWidth() // TODO: test for images with long height aspect ratio
                                 )
                             }
 
@@ -370,9 +418,25 @@ fun SwipeableMediaWithIndicatorIcons(
                                     surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
                                     modifier = Modifier
                                         .aspectRatio(uiState.mediaAspectRatio)
-                                        .fillMaxSize()
+//                                        .fillMaxSize()
+                                        .fillMaxWidth() // TODO: test for images with long height aspect ratio
                                 )
                             }
+                        }
+                        // If swiping, show delete/keep indicator above media
+                        AnimatedVisibility(
+                            currentlySwiping,
+                            enter = fadeIn(),
+                            exit = fadeOut(),
+                            modifier = Modifier
+                                .alpha(0.8f) // TODO: Remove mediaAlpha variable?
+                                .matchParentSize()
+                        ) {
+                            StatusIndicatorOverlay(
+                                horizontalAnchoredDraggableState.targetValue,
+                                displayKeepHint = displayKeepHint,
+                                displayDeleteHint = displayDeleteHint,
+                            )
                         }
                     }
                     // If there is an error loading the media, display the error message
@@ -406,7 +470,7 @@ fun SwipeableMediaWithIndicatorIcons(
                     }
                 }
         }
-        // If zooming, show reset zoom button
+        // If zooming, show reset zoom button (shown/hidden by the scale modifier)
             FloatingActionButton(
                 onClick = { zoomScale = 1f },
                 modifier = Modifier
@@ -422,119 +486,106 @@ fun SwipeableMediaWithIndicatorIcons(
     }
 }
 
-/** Row of two icons intended to be shown behind the photo/video.
- * These icons show the user if they are marking the item as "delete" or "keep"
- *
- * @param currentAnchor The anchor the user is currently dragging to (left to delete, right to keep)
- */
-@Composable
-private fun IndicatorIconRow(
-    currentAnchor: DragAnchors,
-    displayKeepHint: Boolean,
-    displayDeleteHint: Boolean,
-    modifier: Modifier = Modifier
+private suspend fun onHorizontalTargetAnchorChange(
+    targetValue: HorizontalDragAnchors,
+    anchoredDraggableState: AnchoredDraggableState<HorizontalDragAnchors>,
+    view: View,
+    setDisplayDeleteHint: (Boolean) -> Unit,
+    setDisplayKeepHint: (Boolean) -> Unit
 ) {
-    Row(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .widthIn(min = 96.dp)
-        ) {
-            Icon(
-                painter = painterResource(MediaStatus.KEEP.iconDrawableId),
-                contentDescription = null,
-                tint = animateColorAsState(
-                    when (currentAnchor) {
-                        DragAnchors.Right -> MaterialTheme.colorScheme.primary
-                        DragAnchors.Left -> MaterialTheme.colorScheme.surface
-                        else -> MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    label = "keepIconColour"
-                ).value,
-                modifier = Modifier
-                    .size(dimensionResource(R.dimen.medium_icon))
-                    .animateContentSize()
-            )
-            AnimatedVisibility(
-                visible = displayKeepHint,
-                enter = expandVertically(
-                    animationSpec = spring(
-                        stiffness = Spring.StiffnessMediumLow,
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                    ),
-                ),
-                exit = shrinkVertically(
-                    animationSpec = spring(
-                        stiffness = Spring.StiffnessMediumLow,
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                    ),
-                ),
-                label = "keepHint"
-            ) {
-                Text(
-                    text = "Release to keep",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .widthIn(max = 96.dp)
-                )
-            }
+    when (targetValue) {
+        HorizontalDragAnchors.Left -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+                view.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
+            delay(1000)
+            setDisplayDeleteHint(true)
         }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .widthIn(min = 96.dp)
-        ) {
-            Icon(
-                painter = painterResource(MediaStatus.DELETE.iconDrawableId),
-                contentDescription = null,
-                tint = animateColorAsState(
-                    when (currentAnchor) {
-                        DragAnchors.Left -> MaterialTheme.colorScheme.error
-                        DragAnchors.Right -> MaterialTheme.colorScheme.surface
-                        else -> MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    label = "deleteIconColour"
-                ).value,
-                modifier = Modifier
-                    .size(dimensionResource(R.dimen.medium_icon))
+
+        HorizontalDragAnchors.Center -> {
+            if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                && anchoredDraggableState.settledValue == HorizontalDragAnchors.Center
             )
-            AnimatedVisibility(
-                visible = displayDeleteHint,
-                enter = expandVertically(
-                    animationSpec = spring(
-                        stiffness = Spring.StiffnessMediumLow,
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                    ),
-                ),
-                exit = shrinkVertically(
-                    animationSpec = spring(
-                        stiffness = Spring.StiffnessMediumLow,
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                    ),
-                ),
-                label = "deleteHint"
-            ) {
-                Text(
-                    text = "Release to mark for deletion",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .widthIn(max = 96.dp)
-                )
-            }
+                view.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE)
+            setDisplayKeepHint(false)
+            setDisplayDeleteHint(false)
+        }
+
+        HorizontalDragAnchors.Right -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+                view.performHapticFeedback(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE)
+            delay(1000)
+            setDisplayKeepHint(true)
         }
     }
 }
 
-enum class DragAnchors(val offset: Float) {
+// TODO: Update docs for status overlay
+/** Row of two icons intended to be shown behind the photo/video.
+ * These icons show the user if they are marking the item as "delete" or "keep"
+ *
+ * @param targetAnchor The anchor the user is currently dragging to (left to delete, right to keep)
+ */
+@Composable
+private fun StatusIndicatorOverlay(
+    targetAnchor: HorizontalDragAnchors,
+    displayKeepHint: Boolean,
+    displayDeleteHint: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val targetStatus = when (targetAnchor) {
+        HorizontalDragAnchors.Right -> MediaStatus.KEEP
+        HorizontalDragAnchors.Left -> MediaStatus.DELETE
+        else -> MediaStatus.UNSET
+    }
+    val targetColor = when (targetAnchor) {
+        HorizontalDragAnchors.Right -> MaterialTheme.colorScheme.primary
+        HorizontalDragAnchors.Left -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+//    AnimatedContent(
+//        targetStatus,
+//        transitionSpec = { fadeIn().togetherWith(fadeOut(tween(500))) },
+//        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+//    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                painter = painterResource(targetStatus.iconDrawableId),
+                contentDescription = null,
+                tint = animateColorAsState(
+                    targetColor,
+                    label = "indicatorIconColor"
+                ).value,
+                modifier = Modifier
+                    .size(dimensionResource(R.dimen.large_icon))
+                    .animateContentSize()
+            )
+            Text(
+                text = when (targetStatus) {
+                    MediaStatus.KEEP -> "Keep"
+                    MediaStatus.DELETE -> "Delete"
+                    else -> "Cancel"
+                },
+                style = MaterialTheme.typography.titleMedium,
+                color = targetColor,
+                textAlign = TextAlign.Center,
+            )
+        }
+//    }
+}
+
+enum class HorizontalDragAnchors(val offset: Float) {
     Left(-Resources.getSystem().displayMetrics.widthPixels.toFloat() / 2),
     Center(0f),
     Right(Resources.getSystem().displayMetrics.widthPixels.toFloat() / 2)
+}
+
+enum class VerticalDragAnchors(val offset: Float) {
+    Top(-Resources.getSystem().displayMetrics.heightPixels.toFloat() / 2),
+    Center(0f),
+    Bottom(Resources.getSystem().displayMetrics.heightPixels.toFloat() / 2)
 }
