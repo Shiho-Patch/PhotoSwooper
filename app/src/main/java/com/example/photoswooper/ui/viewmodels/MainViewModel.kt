@@ -402,40 +402,43 @@ class MainViewModel(
     }
 
     fun undo(): Boolean {
-        val listOfMediaBeforeCurrent = _uiState.value.mediaItems.subList(0, _uiState.value.currentIndex)
-        val canUndo = !listOfMediaBeforeCurrent.all { it.status == MediaStatus.HIDE }
-        if (canUndo) { // First check if there is an action to undo
-            CoroutineScope(Dispatchers.Main).launch {
-                animateMediaExit()
-                delay(100)
-                // Check if undo valid again, after the above delay
-                if (canUndo) {
-                    // Calculate which index to go to next
-                    var indexToSeekTo = _uiState.value.currentIndex - 1
-                    while (uiState.value.mediaItems[indexToSeekTo].status == MediaStatus.HIDE)
-                        indexToSeekTo--
-                    // Unset the status
-                    _uiState.value.mediaItems[indexToSeekTo] = _uiState.value.mediaItems[indexToSeekTo].copy(status = MediaStatus.UNSET)
-                    // Update numUnset
-                    _uiState.update { currentState ->
-                        currentState.copy(
-                            numUnset = currentState.numUnset + 1
-                        )
-                    }
-                    // Seek to the calculated index
-                    seekToIndex(indexToSeekTo)
-                    /* Update database  */
-                    CoroutineScope(Dispatchers.IO).launch {
-                        val mediaItem = _uiState.value.mediaItems[indexToSeekTo]
-                        mediaStatusDao.update(mediaItem.getMediaStatusEntity(statisticsEnabled.first()))
+        try {
+            val listOfMediaBeforeCurrent = _uiState.value.mediaItems.subList(0, _uiState.value.currentIndex)
+            val canUndo = !listOfMediaBeforeCurrent.all { it.status == MediaStatus.HIDE }
+            if (canUndo) { // First check if there is an action to undo
+                CoroutineScope(Dispatchers.Main).launch {
+                    animateMediaExit()
+                    delay(100)
+                    // Check if undo valid again, after the above delay
+                    if (canUndo) {
+                        // Calculate which index to go to next
+                        var indexToSeekTo = _uiState.value.currentIndex - 1
+                        while (uiState.value.mediaItems[indexToSeekTo].status == MediaStatus.HIDE)
+                            indexToSeekTo--
+                        // Unset the status
+                        _uiState.value.mediaItems[indexToSeekTo] =
+                            _uiState.value.mediaItems[indexToSeekTo].copy(status = MediaStatus.UNSET)
+                        // Update numUnset
+                        _uiState.update { currentState ->
+                            currentState.copy(
+                                numUnset = currentState.numUnset + 1
+                            )
+                        }
+                        // Seek to the calculated index
+                        seekToIndex(indexToSeekTo)
+                        /* Update database  */
+                        CoroutineScope(Dispatchers.IO).launch {
+                            val mediaItem = _uiState.value.mediaItems[indexToSeekTo]
+                            mediaStatusDao.update(mediaItem.getMediaStatusEntity(statisticsEnabled.first()))
+                        }
                     }
                 }
+                return true
+            } else {
+                makeToast("Nothing to undo!")
+                return false
             }
-            return true
-        } else {
-            makeToast("Nothing to undo!")
-            return false
-        }
+        } catch (_: IndexOutOfBoundsException) { return false }
     }
 
     fun seekToUnsetItemOrFalse(): Boolean {
