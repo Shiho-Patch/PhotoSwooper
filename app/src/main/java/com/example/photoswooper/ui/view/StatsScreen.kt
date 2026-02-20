@@ -48,6 +48,8 @@ import io.github.koalaplot.core.bar.DefaultVerticalBarPlotEntry
 import io.github.koalaplot.core.bar.VerticalBarPlot
 import io.github.koalaplot.core.bar.VerticalBarPlotEntry
 import io.github.koalaplot.core.util.ExperimentalKoalaPlotApi
+import io.github.koalaplot.core.xygraph.AxisContent
+import io.github.koalaplot.core.xygraph.AxisStyle
 import io.github.koalaplot.core.xygraph.CategoryAxisModel
 import io.github.koalaplot.core.xygraph.FloatLinearAxisModel
 import io.github.koalaplot.core.xygraph.XYGraph
@@ -160,6 +162,16 @@ fun StatsScreen(
                 xAxisModel = CategoryAxisModel(xAxisValues),
                 yAxisModel = FloatLinearAxisModel(
                     yAxisRange,
+                ),
+                xAxisContent = AxisContent(
+                    labels = { Text(it, style = MaterialTheme.typography.labelMedium) },
+                    style = AxisStyle(),
+                    title = {}
+                ),
+                yAxisContent = AxisContent(
+                    labels = { Text(it.toString(), style = MaterialTheme.typography.labelMedium) },
+                    style = AxisStyle(),
+                    title = {currentDataType.toString().lowercase() + " " + currentDataType.extraInfo }
                 ),
             ) {
                 VerticalBarPlot(
