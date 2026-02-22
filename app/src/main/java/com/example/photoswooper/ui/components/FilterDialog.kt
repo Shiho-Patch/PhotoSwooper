@@ -420,6 +420,7 @@ fun FilterDialog(
                     keyboardOptions = KeyboardOptions.Default.copy(
                         keyboardType = KeyboardType.Number
                     ),
+                    singleLine = true,
                     modifier = Modifier
                         .padding(bottom = dimensionResource(R.dimen.padding_medium))
                 )
@@ -435,6 +436,7 @@ fun FilterDialog(
                             Modifier.size(dimensionResource(R.dimen.small_icon))
                         )
                     },
+                    singleLine = true,
                     modifier = Modifier
                         .padding(bottom = dimensionResource(R.dimen.padding_large))
                 )

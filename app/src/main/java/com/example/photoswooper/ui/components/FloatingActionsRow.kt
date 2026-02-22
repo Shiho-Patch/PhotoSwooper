@@ -227,7 +227,7 @@ fun FloatingActionsRow(
             var userDragging by remember { mutableStateOf(false) }
             val animatedDisplayedPlayerPosition by animateFloatAsState(displayedPlayerPosition,
                 defaultEntryAnimationSpec)
-            LaunchedEffect(null) { // When either of these two values (keys) change:
+            LaunchedEffect(null) {
                 while (true) {
                     delay(150) // Only update every 150 milliseconds
                     if (!userDragging) {
