@@ -222,7 +222,7 @@ class TutorialController(
                 mainViewModel.expandBottomSheet(coroutineScope)
                 updateSheetContentTabIndex(TabIndex.REVIEW.ordinal)
                 updateTutorialCardContent(
-                    iconDrawableId = R.drawable.check,
+                    iconDrawableId = R.drawable.checks,
                     title = context.getString(R.string.review_screen),
                     body = buildAnnotatedString {
                         append(

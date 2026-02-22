@@ -241,7 +241,7 @@ fun ReviewScreen(
                                         .align(Alignment.BottomEnd)
                                 ) {
                                     Icon(
-                                        painter = painterResource(R.drawable.check),
+                                        painter = painterResource(R.drawable.checks),
                                         tint = MaterialTheme.colorScheme.onSurface,
                                         contentDescription = stringResource(R.string.selected),
                                         modifier = Modifier

@@ -56,6 +56,8 @@
     <string name="this_will_discard_items_marked_as_deleted">Warning: This will unswipe items currently marked as deleted</string>
     <string name="loop_videos">Loop video playback</string>
     <string name="loop_videos_desc">Automatically replay videos when they reach the end</string>
+    <string name="source_of_photos_videos">Source of photos/videos</string>
+    <string name="configure_immich">Configure Immich</string>
 
     <string name="pause_current_video">Pause the current video</string>
     <string name="rewind">Rewind a configured number of seconds</string>
@@ -123,6 +125,7 @@
     <string name="enable_stats">Enable statistics</string>
     <string name="enable_stats_desc">Collect statistics about when and how much you swipe for you to look back on. This never leaves your device</string>
     <string name="press_back_again_to_exit">Press back again to exit</string>
+    <string name="press_back_again_to_cancel_immich_setup">Press back again to cancel Immich setup</string>
     <string name="enable_statistics_desc">Warning: Disabling statistics also disables any custom photo retention periods</string>
     <string name="tap_again_to_dismiss">Tap again to dismiss</string>
     <!--  Crash screen  -->
@@ -140,4 +143,6 @@
     <string name="the_file_is_empty">the file is empty</string>
     <string name="unable_to_load_image">PhotoSwooper was unable to display this image</string>
     <string name="reset_zoom">Reset zoom</string>
+    <string name="invalid_url">Invalid URL</string>
+    <string name="http_insecure_warning">WARNING: Without HTTPS, when using this app over the internet, it will be trivially easy for ANYONE tech-savvy to obtain sensitive information about you, or even hack your server.\n\n Please ensure you really, really, know what you are doing!!</string>
 </resources>

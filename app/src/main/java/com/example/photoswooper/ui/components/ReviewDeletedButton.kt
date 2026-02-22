@@ -49,7 +49,7 @@ fun ReviewDeletedButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                painter = painterResource(if (skipReview) R.drawable.trash else R.drawable.check),
+                painter = painterResource(if (skipReview) R.drawable.trash else R.drawable.checks),
                 contentDescription = null,
                 modifier = Modifier
                     .padding(dimensionResource(R.dimen.padding_small))

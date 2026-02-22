@@ -29,7 +29,7 @@ enum class MediaStatus(@param:DrawableRes val iconDrawableId: Int) {
     DELETE(R.drawable.trash),
     KEEP(R.drawable.bookmark_simple),
     SNOOZE(R.drawable.hourglass_high),
-    HIDE(R.drawable.check) // Used when an item is deleted so shouldnt be attempted to be fetched
+    HIDE(R.drawable.checks) // Used when an item is deleted so shouldnt be attempted to be fetched
 }
 
 /**

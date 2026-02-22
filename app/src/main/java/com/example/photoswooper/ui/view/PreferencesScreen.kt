@@ -8,8 +8,10 @@ package com.example.photoswooper.ui.view
 
 import android.content.Intent
 import android.icu.util.Calendar
+import android.net.InetAddresses
 import android.os.Build
 import android.os.Build.VERSION.SDK_INT
+import android.util.Patterns
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -31,25 +33,34 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -78,20 +89,29 @@ import com.example.photoswooper.R
 import com.example.photoswooper.data.BooleanPreference
 import com.example.photoswooper.data.IntPreference
 import com.example.photoswooper.data.LongPreference
+import com.example.photoswooper.data.StringPreference
 import com.example.photoswooper.dataStore
 import com.example.photoswooper.ui.components.DropdownFilterChip
 import com.example.photoswooper.utils.DataStoreInterface
+import com.example.photoswooper.utils.MediaSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
 
-enum class PreferencesCategory(@param:StringRes val titleStringId: Int, @param:StringRes val descriptionStringId: Int, @param:DrawableRes val iconDrawableId: Int) {
+enum class PreferencesScreenNavigationTargets(
+    @param:StringRes val titleStringId: Int,
+    @param:StringRes val descriptionStringId: Int,
+    @param:DrawableRes val iconDrawableId: Int
+) {
     BEHAVIOUR(R.string.prefs_behaviour_title, R.string.prefs_behaviour_desc, R.drawable.navigation_arrow),
     APPEARANCE(R.string.prefs_appearance_title, R.string.prefs_appearance_desc, R.drawable.paint_brush_broad),
     STATISTICS(R.string.statistics, R.string.prefs_statistics_desc, R.drawable.chart),
+    IMMICH_CONFIG(R.string.configure_immich, R.string.configure_immich, R.drawable.immich_logo)
 //    BACKUP_RESTORE(R.string.prefs_backup_restore_title, R.string.prefs_backup_restore_desc, R.drawable.clock_counter_clockwise),
     // TODO("Backup & restore")
 }
@@ -111,7 +131,7 @@ fun PreferencesScreen(
     val reduceAnimations by DataStoreInterface(context.dataStore)
         .getBooleanSettingValue(BooleanPreference.REDUCE_ANIMATIONS.setting).collectAsState(false)
 
-    var currentCategory by rememberSaveable { mutableStateOf<PreferencesCategory?>(null) }
+    var currentCategory by rememberSaveable { mutableStateOf<PreferencesScreenNavigationTargets?>(null) }
     BackHandler(enabled = currentCategory != null) { currentCategory = null }
     @Composable
     fun BackButtonListItem() {
@@ -121,7 +141,7 @@ fun PreferencesScreen(
             modifier = Modifier.clickable {
                 currentCategory = null
                 if (SDK_INT >= 30)
-                   view.performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+                    view.performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
             }
         )
     }
@@ -173,7 +193,7 @@ fun PreferencesScreen(
                             Spring.DampingRatioNoBouncy,
                             Spring.StiffnessMedium
                         ),
-                        targetOffsetX = {-it}
+                        targetOffsetX = { -it }
                     ) + fadeOut()
                 )
             else
@@ -182,7 +202,7 @@ fun PreferencesScreen(
                         Spring.DampingRatioNoBouncy,
                         Spring.StiffnessMedium
                     ),
-                    initialOffsetX = {-it/2}
+                    initialOffsetX = { -it / 2 }
                 ) + fadeIn()).togetherWith(
                     slideOutHorizontally(
                         spring(
@@ -201,95 +221,23 @@ fun PreferencesScreen(
                 .fillMaxSize()
         ) {
             when (it) {
-                PreferencesCategory.APPEARANCE -> {
-                    BackButtonListItem()
-                    /* System font preference */
-                    BooleanPreferenceEditor(
-                        dataStoreInterface = dataStoreInterface,
-                        preference = BooleanPreference.SYSTEM_FONT,
-                    )
-                    /* Dynamic theme preference */
-                    if (SDK_INT >= Build.VERSION_CODES.S)
-                        BooleanPreferenceEditor(
-                            dataStoreInterface = dataStoreInterface,
-                            preference = BooleanPreference.DYNAMIC_THEME,
-                        )
-                    /* Reduce animations preference */
-                    BooleanPreferenceEditor(
-                        dataStoreInterface = dataStoreInterface,
-                        preference = BooleanPreference.REDUCE_ANIMATIONS,
-                    )
-                }
-
-                PreferencesCategory.BEHAVIOUR -> {
-                    BackButtonListItem()
-                    /* Media items per stack preference */
-                    IntPreferenceEditorSlider(
-                        dataStoreInterface = dataStoreInterface,
-                        preference = IntPreference.NUM_PHOTOS_PER_STACK,
-                        acceptedValueRange = 1..100,
-                    )
-                    // Forget swipes after x days preference
-                    IntPreferenceEditorDropdownOptions(
-                        dataStoreInterface = dataStoreInterface,
-                        preference = IntPreference.NO_DAYS_TO_REMEMBER_SWIPES,
-                        preferenceUnits = "Days",
-                        readOnlyReason = if (statisticsEnabled) null else stringResource(R.string.statistics_required),
-                        acceptedValueRange = 1..365,
-                        choiceTitles = arrayOf("Forever", "1 Year", "1 Month", "1 Week"),
-                        choiceValues = intArrayOf(0, 365, 28, 7)
-                    )
-                    /* Permanently delete preference */
-                    if (SDK_INT >= Build.VERSION_CODES.R)
-                        BooleanPreferenceEditor(
-                            dataStoreInterface = dataStoreInterface,
-                            preference = BooleanPreference.PERMANENTLY_DELETE,
-                        )
-                    /* Skip review screen */
-                    BooleanPreferenceEditor(
-                        dataStoreInterface = dataStoreInterface,
-                        preference = BooleanPreference.SKIP_REVIEW,
-                    )
-                    /* Pause background media when video starts playing */
-                    BooleanPreferenceEditor(
-                        dataStoreInterface = dataStoreInterface,
-                        preference = BooleanPreference.PAUSE_BACKGROUND_MEDIA,
-                        onUpdate = { showRestartRequiredDialog = true }
-                    )
-                    /* Loop videos */
-                    BooleanPreferenceEditor(
-                        dataStoreInterface = dataStoreInterface,
-                        preference = BooleanPreference.LOOP_VIDEOS,
-                        onUpdate = { showRestartRequiredDialog = true }
-                    )
-                }
-
-                PreferencesCategory.STATISTICS -> {
-                    BackButtonListItem()
-                    // Statistics Enabled
-                    BooleanPreferenceEditor(
-                        dataStoreInterface = dataStoreInterface,
-                        preference = BooleanPreference.STATISTICS_ENABLED,
-                    )
-                    // Start week on monday
-                    BooleanPreferenceEditor(
-                        dataStoreInterface = dataStoreInterface,
-                        preference = BooleanPreference.START_WEEK_ON_MONDAY,
-                        readOnlyReason = if (statisticsEnabled) null else stringResource(R.string.statistics_required)
-                    )
-                    // Clear statistics (always enabled)
-                }
-//                PreferencesCategory.BACKUP_RESTORE -> {
-//                    BackButtonListItem()
-//
-//                }
+                // Navigation "home" page
                 null -> {
                     Column(
                         verticalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxSize()
                     ) {
                         Column {
-                            for (category in PreferencesCategory.entries) {
+                            MediaSourcePreferenceEditor(
+                                dataStoreInterface = dataStoreInterface,
+                                navigateToImmichConfig = {
+                                    currentCategory = PreferencesScreenNavigationTargets.IMMICH_CONFIG
+                                    if (SDK_INT >= Build.VERSION_CODES.R)
+                                        view.performHapticFeedback(HapticFeedbackConstants.GESTURE_START)
+                                },
+                            )
+                            for (category in PreferencesScreenNavigationTargets.entries
+                                .minus(PreferencesScreenNavigationTargets.IMMICH_CONFIG)) {
 
                                 ListItem(
                                     headlineContent = {
@@ -341,6 +289,7 @@ fun PreferencesScreen(
                                     showDonationDialog = true
                                 }
                             )
+                            val createIssueUri = stringResource(R.string.create_issue_url).toUri()
                             FooterItem(
                                 icon = painterResource(R.drawable.bug),
                                 title = stringResource(R.string.report_bug),
@@ -348,7 +297,7 @@ fun PreferencesScreen(
                                     context.startActivity(
                                         Intent(
                                             Intent.ACTION_VIEW,
-                                            context.getString(R.string.create_issue_url).toUri()
+                                            createIssueUri
                                         )
                                     )
                                 }
@@ -356,285 +305,322 @@ fun PreferencesScreen(
                         }
                     }
                 }
-            }
-        }
-    }
-}
 
-@Composable
-fun DonationDialog(
-    onDismissRequest: () -> Unit
-) {
-    val view = LocalView.current
-    val context = LocalContext.current
-
-    fun onDonate() {
-        Toast.makeText(context, R.string.thanks_for_donating, Toast.LENGTH_SHORT).show()
-    }
-
-    Dialog(onDismissRequest = { onDismissRequest() }) {
-        Card(
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(dimensionResource(R.dimen.padding_medium)),
-        ) {
-            Row(
-                Modifier
-                    .padding(
-                        top = dimensionResource(R.dimen.padding_medium),
-                        bottom = dimensionResource(R.dimen.padding_small),
+                PreferencesScreenNavigationTargets.APPEARANCE -> {
+                    BackButtonListItem()
+                    /* System font preference */
+                    BooleanPreferenceEditor(
+                        dataStoreInterface = dataStoreInterface,
+                        preference = BooleanPreference.SYSTEM_FONT,
                     )
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.heart),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(dimensionResource(R.dimen.small_icon))
-                )
-                Text(
-                    stringResource(R.string.donate_to_loowiz),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(
-                        start = dimensionResource(R.dimen.padding_small),
-                    ),
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Text(
-                stringResource(R.string.donate_to_loowiz_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(
-                    top = dimensionResource(R.dimen.padding_small),
-                    bottom = dimensionResource(R.dimen.padding_small),
-                    start = dimensionResource(R.dimen.padding_medium),
-                    end = dimensionResource(R.dimen.padding_medium)
-                ),
-                textAlign = TextAlign.Center
-            )
-            Row(horizontalArrangement = Arrangement.SpaceAround, modifier = Modifier.fillMaxWidth()) {
-                FooterItem(
-                    icon = painterResource(R.drawable.kofi),
-                    title = stringResource(id = R.string.kofi),
-                    colouredIcon = true
-                ) {
-                    context.startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            "https://ko-fi.com/loowiz".toUri()
+                    /* Dynamic theme preference */
+                    if (SDK_INT >= Build.VERSION_CODES.S)
+                        BooleanPreferenceEditor(
+                            dataStoreInterface = dataStoreInterface,
+                            preference = BooleanPreference.DYNAMIC_THEME,
                         )
+                    /* Reduce animations preference */
+                    BooleanPreferenceEditor(
+                        dataStoreInterface = dataStoreInterface,
+                        preference = BooleanPreference.REDUCE_ANIMATIONS,
                     )
-                    onDonate()
                 }
-                FooterItem(
-                    icon = painterResource(R.drawable.liberapay_logo_black_on_yellow),
-                    title = stringResource(R.string.liberapay),
-                    colouredIcon = true
-                ) {
-                    context.startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            "https://liberapay.com/loowiz".toUri()
-                        )
+
+                PreferencesScreenNavigationTargets.BEHAVIOUR -> {
+                    BackButtonListItem()
+                    /* Media items per stack preference */
+                    IntPreferenceEditorSlider(
+                        dataStoreInterface = dataStoreInterface,
+                        preference = IntPreference.NUM_PHOTOS_PER_STACK,
+                        acceptedValueRange = 1..100,
                     )
-                    onDonate()
-                }
-            }
-            OutlinedButton(
-                onClick = {
+                    // Forget swipes after x days preference
+                    IntPreferenceEditorDropdownOptions(
+                        dataStoreInterface = dataStoreInterface,
+                        preference = IntPreference.NO_DAYS_TO_REMEMBER_SWIPES,
+                        preferenceUnits = "Days",
+                        choiceTitles = arrayOf("Forever", "1 Year", "1 Month", "1 Week"),
+                        choiceValues = intArrayOf(0, 365, 28, 7),
+                        acceptedValueRange = 1..365,
+                        readOnlyReason = if (statisticsEnabled) null else stringResource(R.string.statistics_required),
+                    )
+                    /* Permanently delete preference */
                     if (SDK_INT >= Build.VERSION_CODES.R)
-                        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                    onDismissRequest()
-                },
-                modifier = Modifier
-                    .padding(dimensionResource(R.dimen.padding_small))
-                    .align(Alignment.CenterHorizontally),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.x),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(dimensionResource(R.dimen.xsmall_icon))
-                )
-                Text(stringResource(R.string.dismiss), Modifier.padding(start = dimensionResource(R.dimen.padding_small)),)
+                        BooleanPreferenceEditor(
+                            dataStoreInterface = dataStoreInterface,
+                            preference = BooleanPreference.PERMANENTLY_DELETE,
+                        )
+                    /* Skip review screen */
+                    BooleanPreferenceEditor(
+                        dataStoreInterface = dataStoreInterface,
+                        preference = BooleanPreference.SKIP_REVIEW,
+                    )
+                    /* Pause background media when video starts playing */
+                    BooleanPreferenceEditor(
+                        dataStoreInterface = dataStoreInterface,
+                        preference = BooleanPreference.PAUSE_BACKGROUND_MEDIA,
+                        onUpdate = { showRestartRequiredDialog = true }
+                    )
+                    /* Loop videos */
+                    BooleanPreferenceEditor(
+                        dataStoreInterface = dataStoreInterface,
+                        preference = BooleanPreference.LOOP_VIDEOS,
+                        onUpdate = { showRestartRequiredDialog = true }
+                    )
+                }
+
+                PreferencesScreenNavigationTargets.STATISTICS -> {
+                    BackButtonListItem()
+                    // Statistics Enabled
+                    BooleanPreferenceEditor(
+                        dataStoreInterface = dataStoreInterface,
+                        preference = BooleanPreference.STATISTICS_ENABLED,
+                    )
+                    // Start week on monday
+                    BooleanPreferenceEditor(
+                        dataStoreInterface = dataStoreInterface,
+                        preference = BooleanPreference.START_WEEK_ON_MONDAY,
+                        readOnlyReason = if (statisticsEnabled) null else stringResource(R.string.statistics_required)
+                    )
+                    // Clear statistics (always enabled)
+                }
+
+                PreferencesScreenNavigationTargets.IMMICH_CONFIG -> {
+                    ImmichConfigurationPage(
+                        dataStoreInterface = dataStoreInterface,
+                        navigateBack = { currentCategory = null }
+                    )
+                }
+//                PreferencesCategory.BACKUP_RESTORE -> {
+//                    BackButtonListItem()
+//
+//                }
             }
         }
     }
 }
 
+/** Composable function containing a list item that allows the user to toggle between media sources (Immich, local MediaStore, etc.)
+ *
+ * @param readOnlyReason Reason to display to the user if the setting is read-only. Value is null when not read-only
+ * */
 @Composable
-fun ConfirmRestartTutorialDialog(
-    onDismissRequest: () -> Unit,
-    onConfirm: () -> Unit
+fun MediaSourcePreferenceEditor(
+    dataStoreInterface: DataStoreInterface,
+    readOnlyReason: String? = null,
+    navigateToImmichConfig: () -> Unit
 ) {
-    val view = LocalView.current
-    val context = LocalContext.current
 
-    Dialog(onDismissRequest = { onDismissRequest() }) {
-        Card(
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(dimensionResource(R.dimen.padding_medium)),
-        ) {
-            Text(
-                stringResource(R.string.confirm_restart_tutorial),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(
-                    top = dimensionResource(R.dimen.padding_medium),
-                    bottom = dimensionResource(R.dimen.padding_small),
-                    start = dimensionResource(R.dimen.padding_medium),
-                    end = dimensionResource(R.dimen.padding_medium)
-                ),
-                textAlign = TextAlign.Center
-            )
-            Text(
-                stringResource(R.string.this_will_discard_items_marked_as_deleted),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(
-                    top = dimensionResource(R.dimen.padding_small),
-                    bottom = dimensionResource(R.dimen.padding_small),
-                    start = dimensionResource(R.dimen.padding_medium),
-                    end = dimensionResource(R.dimen.padding_medium)
-                ),
-                textAlign = TextAlign.Center
-            )
-            FlowRow (
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = dimensionResource(R.dimen.padding_medium)),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        if (SDK_INT >= Build.VERSION_CODES.R)
-                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        onDismissRequest()
-                    },
-                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
-                ) {
-                    Text(stringResource(R.string.cancel))
-                }
-                Button(
-                    onClick = {
-                        if (SDK_INT >= Build.VERSION_CODES.R)
-                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        onConfirm()
-                    },
-                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
-                ) {
-                    Text(stringResource(R.string.confirm))
-                }
-            }
-        }
-    }
-}
+    val preference = IntPreference.MEDIA_SOURCE
+    val preferenceValue by dataStoreInterface.getIntSettingValue(preference.setting).collectAsState(0)
 
-@Composable
-private fun RestartRequiredDialog(
-    onDismissRequest: () -> Unit
-) {
-    val view = LocalView.current
-    val context = LocalContext.current
+    val containerColor = MaterialTheme.colorScheme.secondaryContainer
 
-    Dialog(
-        onDismissRequest = {}
-    ) {
-        Card(
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(dimensionResource(R.dimen.padding_medium)),
-        ) {
-            Text(
-                stringResource(R.string.restart_required_for_preference),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(
-                    top = dimensionResource(R.dimen.padding_medium),
-                    bottom = dimensionResource(R.dimen.padding_small),
-                    start = dimensionResource(R.dimen.padding_medium),
-                    end = dimensionResource(R.dimen.padding_medium)
-                ),
-                textAlign = TextAlign.Center
-            )
-            Text(
-                stringResource(R.string.this_will_discard_items_marked_as_deleted),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(
-                    top = dimensionResource(R.dimen.padding_small),
-                    bottom = dimensionResource(R.dimen.padding_small),
-                    start = dimensionResource(R.dimen.padding_medium),
-                    end = dimensionResource(R.dimen.padding_medium)
-                ),
-                textAlign = TextAlign.Center
-            )
-
-            FlowRow (
-                modifier = Modifier
-                    .fillMaxWidth(),
-//                    .padding(horizontal = dimensionResource(R.dimen.padding_medium)),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        if (SDK_INT >= Build.VERSION_CODES.R)
-                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        onDismissRequest()
-                    },
-                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
-                ) {
-                    Text(stringResource(R.string.restart_later))
-                }
-                Button(
-                    onClick = {
-                        if (SDK_INT >= Build.VERSION_CODES.R)
-                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        val intent: Intent = Intent(context, MainActivity::class.java)
-                        context.startActivity(intent)
-                        exitProcess(0)
-                    },
-                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
-                ) {
-                    Text(stringResource(R.string.restart_now))
-                }
-            }
-        }
-    }
-}
-
-/** Composable containing a clickable icon & text, used as footer links in [PreferencesScreen] */
-@Composable
-fun FooterItem(
-    icon: Painter,
-    title: String,
-    colouredIcon: Boolean = false,
-    onClick: () -> Unit
-) {
-    val context = LocalContext.current
-    Box(
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .clip(MaterialTheme.shapes.large)
-            .clickable(onClickLabel = title) { onClick() }
+            .padding(dimensionResource(R.dimen.padding_medium))
+            .clip(MaterialTheme.shapes.medium)
+            .background(containerColor, MaterialTheme.shapes.medium)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(dimensionResource(R.dimen.padding_small))
+        IntPreferenceEditorDropdownOptions(
+            dataStoreInterface = dataStoreInterface,
+            preference = preference,
+            choiceIcons = MediaSource.entries.map { it.icon }.toIntArray(),
+            choiceTitles = MediaSource.entries.map { it.displauName }.toTypedArray(),
+            choiceValues = MediaSource.entries.map { it.ordinal }.toIntArray(),
+            allowCustom = false,
+            readOnlyReason = readOnlyReason,
+            listItemColors = ListItemDefaults.colors(containerColor = containerColor),
+            filterChipColors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            modifier = Modifier
+                .clip(MaterialTheme.shapes.medium)
+                .background(containerColor, MaterialTheme.shapes.medium)
+        )
+        // Display "configure immich" button if Immich is selected
+        AnimatedVisibility(preferenceValue == MediaSource.IMMICH.ordinal) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.5f),
+                    modifier = Modifier
+                        .padding(
+                            horizontal = dimensionResource(R.dimen.padding_large),
+                            vertical = dimensionResource(R.dimen.padding_small)
+                        )
+                )
+                    TextButton(
+                        onClick = { navigateToImmichConfig() }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painterResource(R.drawable.wrench),
+                                contentDescription = null,
+                                Modifier.size(dimensionResource(R.dimen.small_icon))
+                            )
+                            Spacer(Modifier.width(dimensionResource(R.dimen.padding_small)))
+                            Text(stringResource(R.string.configure_immich))
+                        }
+                    }
+            }
+        }
+    }
+}
+
+/** Composable function allowing the user to configure their Immich server's details in the app */
+@Composable
+fun ImmichConfigurationPage(dataStoreInterface: DataStoreInterface, navigateBack: () -> Unit) {
+    val context = LocalContext.current
+    val view = LocalView.current
+
+    var immichUrl by rememberSaveable { mutableStateOf("") }
+    var useHttps by rememberSaveable { mutableStateOf(
+        if (immichUrl.startsWith("http://")) false
+        else true
+    ) }
+
+    // Update the Immich DataStore preferences modified by the user
+    fun updateImmichConfig() {
+        CoroutineScope(Dispatchers.IO).launch {
+            dataStoreInterface.setStringSettingValue(immichUrl, StringPreference.IMMICH_URL.setting)
+        }
+    }
+
+    // On first launch, fetch the immich url stored in the DataStore and update the displayed value
+    LaunchedEffect(null) {
+        immichUrl = dataStoreInterface.getStringSettingValue(StringPreference.IMMICH_URL.setting).first()
+        useHttps =
+            if (immichUrl.startsWith("http://")) false
+            else true
+    }
+
+    // Prevent accidental back gestures by requiring two consecutive back gesturess to go back
+    var backNavWarningEnabled by remember { mutableStateOf(true) }
+    BackHandler(enabled = backNavWarningEnabled) {
+        backNavWarningEnabled = false
+        Toast.makeText(
+            context,
+            R.string.press_back_again_to_cancel_immich_setup,
+            Toast.LENGTH_SHORT
+        ).show()
+        // Enable warning again after 3 seconds
+        CoroutineScope(Dispatchers.Main).launch {
+            delay(2000)
+            backNavWarningEnabled = true
+        }
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = dimensionResource(R.dimen.padding_small))
+    ) {
+        // Title
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                painter = icon,
-                tint = if (colouredIcon) Color.Unspecified else LocalContentColor.current,
+                painterResource(R.drawable.wrench),
                 contentDescription = null,
-                modifier = Modifier.size(dimensionResource(R.dimen.small_icon))
+                modifier = Modifier.size(dimensionResource(R.dimen.medium_icon))
             )
             Text(
-                title,
-                style = MaterialTheme.typography.bodyMedium
+                stringResource(R.string.configure_immich),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier
+                    .padding(dimensionResource(R.dimen.padding_small))
             )
+        }
+        // Immich URL input
+        OutlinedTextField(
+            value = immichUrl,
+            onValueChange = { immichUrl = it },
+            label = { Text("URL of your immich server") },
+            placeholder = { Text("https://immich.server.url") },
+            singleLine = true,
+            keyboardActions = KeyboardActions()
+        )
+        // Use HTTPS toggle
+        ListItem(
+            leadingContent = { Icon(painterResource(
+                if (useHttps) R.drawable.shield_check
+                else R.drawable.shield_slash
+            ), contentDescription = null) },
+            headlineContent = { Text("Use a secure connection (HTTPS)") },
+            trailingContent = {
+                Switch(useHttps, {useHttps = it})
+            }
+        )
+        // Show warning to user if they turn off HTTPS
+        AnimatedVisibility(!useHttps) {
+            Text(
+                stringResource(R.string.http_insecure_warning),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+        // Cancel/confirm buttons
+        Row(
+            modifier = Modifier
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            OutlinedButton(
+                onClick = {
+                    navigateBack()
+                },
+                modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+            ) {
+                Text(
+                    stringResource(R.string.cancel),
+                )
+            }
+            Button(
+                onClick = {
+                    // Adjust the prefix of the URL appropriately according to [useHttps]
+                    if (useHttps) {
+                        if (immichUrl.startsWith("http://"))
+                            immichUrl = immichUrl.replace("http://", "https://")
+                        else if (!immichUrl.startsWith("https://"))
+                            immichUrl = "https://$immichUrl"
+                    }
+                    else {
+                        if (immichUrl.startsWith("https://"))
+                            immichUrl = immichUrl.replace("https://", "http://")
+                        else if (!immichUrl.startsWith("http://"))
+                            immichUrl = "http://$immichUrl"
+                    }
+                    // Add a "/" to the end of the URL
+                    if (!immichUrl.endsWith("/"))
+                        immichUrl = "$immichUrl/"
+
+                    // Check that the URL is valid. If it is, save it and return to [PreferencesScreen]
+                    val validUrl = Patterns.WEB_URL.matcher(immichUrl).matches()
+                    val validIP = InetAddresses.isNumericAddress(immichUrl.removePrefix("http://").removeSuffix("/"))
+                    if(!(validUrl || validIP)) { // URL not valid:
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                        Toast.makeText(
+                            context,
+                            R.string.invalid_url,
+                            Toast.LENGTH_SHORT
+                        )
+                    }
+                    else { // URL valid:
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        updateImmichConfig()
+                        navigateBack()
+                    }
+                },
+                modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+            ) {
+                Text(
+                    stringResource(R.string.confirm),
+                )
+            }
         }
     }
 }
@@ -805,6 +791,7 @@ fun IntPreferenceEditorSlider(
                         focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
+                    singleLine = true,
                     keyboardOptions = KeyboardOptions.Default.copy(
                         keyboardType = KeyboardType.Number
                     ),
@@ -845,27 +832,37 @@ fun IntPreferenceEditorSlider(
  * containing choices for this setting, along with a custom choice which creates a text box underneath the setting
  *
  * @param readOnlyReason Reason to display to the user if the setting is read-only. Value is null when not read-only
+ * @param acceptedValueRange The range of values that should be saved to settings. If null, no checks are made.
+ * @param allowCustom Allow the user to input a custom value for the preference
  * */
 @Composable
 fun IntPreferenceEditorDropdownOptions(
     dataStoreInterface: DataStoreInterface,
     preference: IntPreference,
-    preferenceUnits: String,
+    preferenceUnits: String = "",
+    @DrawableRes choiceIcons: IntArray = intArrayOf(),
     choiceTitles: Array<String>,
     choiceValues: IntArray,
-    acceptedValueRange: IntRange,
-    readOnlyReason: String? = null
+    acceptedValueRange: IntRange? = null,
+    readOnlyReason: String? = null,
+    allowCustom: Boolean = true,
+    listItemColors: ListItemColors = ListItemDefaults.colors(),
+    filterChipColors: SelectableChipColors = FilterChipDefaults.filterChipColors(),
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
 
     val preferenceValue by dataStoreInterface.getIntSettingValue(preference.setting).collectAsState(0)
-    var selectedChoice by remember { mutableStateOf(
-        if (preferenceValue in choiceValues)
-            choiceTitles[choiceValues.indexOf(preferenceValue)]
-        else
-            "Custom"
-    ) }
+    var selectedChoice by remember {
+        mutableStateOf(
+            if (preferenceValue in choiceValues)
+                choiceTitles[choiceValues.indexOf(preferenceValue)]
+            else if (allowCustom)
+                "Custom"
+            else ""
+        )
+    }
     var customValue by remember { mutableStateOf(preferenceValue.toString()) }
 
     // Update displayed values when the preference's value changes (value on start-up is not correct so needs to be updated)
@@ -874,8 +871,9 @@ fun IntPreferenceEditorDropdownOptions(
         selectedChoice =
             if (preferenceValue in choiceValues)
                 choiceTitles[choiceValues.indexOf(preferenceValue)]
-            else
+            else if (allowCustom)
                 "Custom"
+            else ""
     }
 
     fun updatePreference(newValue: Int) = CoroutineScope(Dispatchers.IO).launch {
@@ -887,23 +885,27 @@ fun IntPreferenceEditorDropdownOptions(
 
     fun validateInputAndUpdate(input: String) {
         val inputAsInt = input.toIntOrNull()
-        when {
-            (inputAsInt != null) -> {
-                customValue = input
-                if (inputAsInt in acceptedValueRange)
-                    updatePreference(inputAsInt)
-                else {
-                    if (SDK_INT >= Build.VERSION_CODES.R)
-                        view.performHapticFeedback(HapticFeedbackConstants.REJECT)
-                    Toast.makeText(context, "Value must be within $acceptedValueRange", Toast.LENGTH_SHORT).show()
+        if (acceptedValueRange == null && inputAsInt != null) {
+            updatePreference(inputAsInt)
+        } else {
+            when {
+                (inputAsInt != null) -> {
+                    customValue = input
+                    if (inputAsInt in acceptedValueRange!!) // acceptedValueRange is not null as this would invoke first if branch
+                        updatePreference(inputAsInt)
+                    else {
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                        Toast.makeText(context, "Value must be within $acceptedValueRange", Toast.LENGTH_SHORT).show()
+                    }
                 }
-            }
 
-            (input == "") -> customValue = input
+                (input == "") -> customValue = input
+            }
         }
     }
 
-    Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
+    Column(modifier = modifier.background(MaterialTheme.colorScheme.surface)) {
         ListItem(
             leadingContent = { Icon(painterResource(preference.icon), contentDescription = null) },
             headlineContent = { Text(stringResource(preference.title)) },
@@ -911,7 +913,8 @@ fun IntPreferenceEditorDropdownOptions(
                 DropdownFilterChip(
                     selectedMenuItem = selectedChoice,
                     menuItemsDescription = stringResource(R.string.options_for_current_preference),
-                    menuItems = (choiceTitles + "Custom"),
+                    menuItems = if (allowCustom) (choiceTitles + "Custom") else choiceTitles,
+                    menuItemIcons = choiceIcons.map { painterResource(it) }.toTypedArray(),
                     onSelectionChange = {
                         selectedChoice = it
                         updatePreference(
@@ -921,8 +924,10 @@ fun IntPreferenceEditorDropdownOptions(
                         if (SDK_INT >= Build.VERSION_CODES.R)
                             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     },
+                    filterChipColors = filterChipColors,
                 )
             },
+            colors = listItemColors,
             modifier = Modifier.clickable(
                 enabled = readOnlyReason != null,
             ) {
@@ -932,13 +937,16 @@ fun IntPreferenceEditorDropdownOptions(
         AnimatedVisibility(selectedChoice == "Custom", modifier = Modifier.padding(start = 56.dp)) {
             OutlinedTextField(
                 value = customValue,
-                isError = (customValue.toIntOrNull() ?: -1) !in acceptedValueRange,
+                isError =
+                    if (acceptedValueRange == null) false
+                    else (customValue.toIntOrNull() ?: -1) !in acceptedValueRange,
                 onValueChange = { input -> // Update UI value & dataStore only if valid
                     validateInputAndUpdate(input)
                 },
 //                label = { Text(stringResource(R.string.value_for_above_preference)) },
                 suffix = { Text(preferenceUnits) },
                 textStyle = MaterialTheme.typography.bodyMedium,
+                singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = MaterialTheme.colorScheme.onSurface,
                     unfocusedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -951,4 +959,287 @@ fun IntPreferenceEditorDropdownOptions(
                 modifier = Modifier
             )
         }
-    }}
+    }
+}
+
+
+@Composable
+fun DonationDialog(
+    onDismissRequest: () -> Unit
+) {
+    val view = LocalView.current
+    val context = LocalContext.current
+
+    fun onDonate() {
+        Toast.makeText(context, R.string.thanks_for_donating, Toast.LENGTH_SHORT).show()
+    }
+
+    Dialog(onDismissRequest = { onDismissRequest() }) {
+        Card(
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(dimensionResource(R.dimen.padding_medium)),
+        ) {
+            Row(
+                Modifier
+                    .padding(
+                        top = dimensionResource(R.dimen.padding_medium),
+                        bottom = dimensionResource(R.dimen.padding_small),
+                    )
+                    .fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.heart),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(dimensionResource(R.dimen.small_icon))
+                )
+                Text(
+                    stringResource(R.string.donate_to_loowiz),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(
+                        start = dimensionResource(R.dimen.padding_small),
+                    ),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Text(
+                stringResource(R.string.donate_to_loowiz_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(
+                    top = dimensionResource(R.dimen.padding_small),
+                    bottom = dimensionResource(R.dimen.padding_small),
+                    start = dimensionResource(R.dimen.padding_medium),
+                    end = dimensionResource(R.dimen.padding_medium)
+                ),
+                textAlign = TextAlign.Center
+            )
+            Row(horizontalArrangement = Arrangement.SpaceAround, modifier = Modifier.fillMaxWidth()) {
+                FooterItem(
+                    icon = painterResource(R.drawable.kofi),
+                    title = stringResource(id = R.string.kofi),
+                    colouredIcon = true
+                ) {
+                    context.startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            "https://ko-fi.com/loowiz".toUri()
+                        )
+                    )
+                    onDonate()
+                }
+                FooterItem(
+                    icon = painterResource(R.drawable.liberapay_logo_black_on_yellow),
+                    title = stringResource(R.string.liberapay),
+                    colouredIcon = true
+                ) {
+                    context.startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            "https://liberapay.com/loowiz".toUri()
+                        )
+                    )
+                    onDonate()
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    if (SDK_INT >= Build.VERSION_CODES.R)
+                        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                    onDismissRequest()
+                },
+                modifier = Modifier
+                    .padding(dimensionResource(R.dimen.padding_small))
+                    .align(Alignment.CenterHorizontally),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.x),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(dimensionResource(R.dimen.xsmall_icon))
+                )
+                Text(
+                    stringResource(R.string.dismiss),
+                    Modifier.padding(start = dimensionResource(R.dimen.padding_small)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ConfirmRestartTutorialDialog(
+    onDismissRequest: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val view = LocalView.current
+    val context = LocalContext.current
+
+    Dialog(onDismissRequest = { onDismissRequest() }) {
+        Card(
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(dimensionResource(R.dimen.padding_medium)),
+        ) {
+            Text(
+                stringResource(R.string.confirm_restart_tutorial),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(
+                    top = dimensionResource(R.dimen.padding_medium),
+                    bottom = dimensionResource(R.dimen.padding_small),
+                    start = dimensionResource(R.dimen.padding_medium),
+                    end = dimensionResource(R.dimen.padding_medium)
+                ),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                stringResource(R.string.this_will_discard_items_marked_as_deleted),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(
+                    top = dimensionResource(R.dimen.padding_small),
+                    bottom = dimensionResource(R.dimen.padding_small),
+                    start = dimensionResource(R.dimen.padding_medium),
+                    end = dimensionResource(R.dimen.padding_medium)
+                ),
+                textAlign = TextAlign.Center
+            )
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = dimensionResource(R.dimen.padding_medium)),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        onDismissRequest()
+                    },
+                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+                Button(
+                    onClick = {
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        onConfirm()
+                    },
+                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+                ) {
+                    Text(stringResource(R.string.confirm))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestartRequiredDialog(
+    onDismissRequest: () -> Unit
+) {
+    val view = LocalView.current
+    val context = LocalContext.current
+
+    Dialog(
+        onDismissRequest = {}
+    ) {
+        Card(
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(dimensionResource(R.dimen.padding_medium)),
+        ) {
+            Text(
+                stringResource(R.string.restart_required_for_preference),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(
+                    top = dimensionResource(R.dimen.padding_medium),
+                    bottom = dimensionResource(R.dimen.padding_small),
+                    start = dimensionResource(R.dimen.padding_medium),
+                    end = dimensionResource(R.dimen.padding_medium)
+                ),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                stringResource(R.string.this_will_discard_items_marked_as_deleted),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(
+                    top = dimensionResource(R.dimen.padding_small),
+                    bottom = dimensionResource(R.dimen.padding_small),
+                    start = dimensionResource(R.dimen.padding_medium),
+                    end = dimensionResource(R.dimen.padding_medium)
+                ),
+                textAlign = TextAlign.Center
+            )
+
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth(),
+//                    .padding(horizontal = dimensionResource(R.dimen.padding_medium)),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        onDismissRequest()
+                    },
+                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+                ) {
+                    Text(stringResource(R.string.restart_later))
+                }
+                Button(
+                    onClick = {
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        val intent: Intent = Intent(context, MainActivity::class.java)
+                        context.startActivity(intent)
+                        exitProcess(0)
+                    },
+                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+                ) {
+                    Text(stringResource(R.string.restart_now))
+                }
+            }
+        }
+    }
+}
+
+/** Composable containing a clickable icon & text, used as footer links in [PreferencesScreen] */
+@Composable
+fun FooterItem(
+    icon: Painter,
+    title: String,
+    colouredIcon: Boolean = false,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    Box(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClickLabel = title) { onClick() }
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(dimensionResource(R.dimen.padding_small))
+        ) {
+            Icon(
+                painter = icon,
+                tint = if (colouredIcon) Color.Unspecified else LocalContentColor.current,
+                contentDescription = null,
+                modifier = Modifier.size(dimensionResource(R.dimen.small_icon))
+            )
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}

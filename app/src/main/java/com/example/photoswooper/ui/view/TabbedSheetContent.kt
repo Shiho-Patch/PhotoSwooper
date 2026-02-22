@@ -177,7 +177,7 @@ fun TabbedSheetContent(
                 modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.padding_small))
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.check),
+                    painter = painterResource(R.drawable.checks),
                     contentDescription = stringResource(R.string.show_review),
                     modifier = Modifier.size(dimensionResource(R.dimen.small_icon))
                 )

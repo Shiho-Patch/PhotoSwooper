@@ -18,6 +18,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.dimensionResource
@@ -48,7 +50,9 @@ fun DropdownFilterChip(
     menuItems: Array<String>,
     menuItemIcons: Array<Painter> = emptyArray(),
     onSelectionChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    filterChipColors: SelectableChipColors = FilterChipDefaults.filterChipColors(),
+    onDropdownMenuContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer
 ) {
     fun getDisplayedString(menuItem: String): String = menuItem.replace("_", " ").replaceFirstChar { it.uppercase() }
 
@@ -86,10 +90,10 @@ fun DropdownFilterChip(
             },
             colors =
                 if (expanded)
-                    FilterChipDefaults.filterChipColors().copy(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    filterChipColors.copy(
+                        containerColor = onDropdownMenuContainerColor
                     )
-                else FilterChipDefaults.filterChipColors(),
+                else filterChipColors,
         )
         DropdownMenu(
             expanded = expanded,

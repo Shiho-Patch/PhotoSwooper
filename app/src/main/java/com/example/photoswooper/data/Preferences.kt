@@ -66,7 +66,7 @@ enum class BooleanPreference(
         setting = "skip_review",
         title = R.string.skip_review,
         description = R.string.skip_review_desc,
-        icon = R.drawable.check
+        icon = R.drawable.checks
     ),
     PAUSE_BACKGROUND_MEDIA(
         default = true,
@@ -166,6 +166,14 @@ enum class IntPreference(
         title = R.string.app_name, // placeholder as not used
         icon = R.drawable.images // placeholder as not used
     ),
+
+    /** The enum ordinal of the media source (see [com.example.photoswooper.utils.MediaSource])*/
+    MEDIA_SOURCE(
+        0,
+        "media_source",
+        title = R.string.source_of_photos_videos,
+        icon = R.drawable.database
+    ),
 }
 
 enum class LongPreference(val default: Long, val setting: String) {
@@ -179,6 +187,9 @@ enum class LongPreference(val default: Long, val setting: String) {
 }
 
 enum class StringPreference(val default: String, val setting: String) {
+    // Functional
+    IMMICH_URL("", "immich_url"),
+
     // Filtering
     FILTER_DIRECTORIES("", "filter_directories"),
     FILTER_SORT_FIELD(MediaSortField.RANDOM.sortOrderString, "filter_sort_field"),
