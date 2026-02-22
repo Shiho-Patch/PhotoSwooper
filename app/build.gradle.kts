@@ -87,6 +87,9 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.media3.exoplayer) // For video playback
     implementation(libs.androidx.media3.ui.compose) // For video playback UI
+    implementation(libs.ktor.client.core) // For network requests (e.g. Immich)
+    implementation(libs.ktor.client.cio) // For network requests (e.g. Immich)
+    implementation(libs.kotlin.logging.jvm) // For logging in ktor
 
     debugImplementation(libs.androidx.ui.tooling)
 
