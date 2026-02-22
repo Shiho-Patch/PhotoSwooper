@@ -39,8 +39,8 @@ import com.example.photoswooper.data.models.defaultMediaFilter
 import com.example.photoswooper.data.uistates.MainUiState
 import com.example.photoswooper.data.uistates.TimeFrame
 import com.example.photoswooper.player
-import com.example.photoswooper.utils.ContentResolverInterface
 import com.example.photoswooper.utils.DataStoreInterface
+import com.example.photoswooper.utils.MediaSourceInterface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -72,7 +72,7 @@ val defaultExitAnimationSpec = spring<Float>(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 class MainViewModel(
-    private val contentResolverInterface: ContentResolverInterface,
+    private val mediaSourceInterface: MediaSourceInterface,
     private val mediaStatusDao: MediaStatusDao,
     private val dataStoreInterface: DataStoreInterface,
     private val startActivity: (Intent) -> Unit,
@@ -220,7 +220,7 @@ class MainViewModel(
         // Add the first media synchronously
         val maxMediaItemsToAddSynchronously = minOf(numPerStackPreference, 2)
         val numPhotosToAddSynchronously = numPhotosToAddUsingFilters(maxMediaItemsToAddSynchronously)
-        contentResolverInterface.getAllMediaFromMediaStore(
+        mediaSourceInterface.getAllMediaFromMediaStore(
             onAddMedia = {
                 insertMediaItemIntoListSorted(it, 0)
             },
@@ -255,7 +255,7 @@ class MainViewModel(
                 CoroutineScope(Dispatchers.IO).launch {
                     val currentFetchIteration = uiState.value.fetchIteration
                     val numPhotosToAddAsync = numPhotosToAddUsingFilters(numPerStackPreference)
-                    contentResolverInterface.getAllMediaFromMediaStore(
+                    mediaSourceInterface.getAllMediaFromMediaStore(
                         onAddMedia = {
                             if (uiState.value.fetchIteration != currentFetchIteration) cancel("Cancelled previous media fetching coroutine")
                             else insertMediaItemIntoListSorted(it)
@@ -480,7 +480,7 @@ class MainViewModel(
         // Delete the media in user's storage
         if (mediaToDelete.isNotEmpty()) {
             CoroutineScope(Dispatchers.IO).launch {
-                contentResolverInterface.deleteMedia(
+                mediaSourceInterface.deleteMedia(
                     mediaToDelete.map { it.uri },
                     onDelete = {
                         CoroutineScope(Dispatchers.Main).launch { onDeletion(it) }
@@ -620,7 +620,7 @@ class MainViewModel(
             val shareIntent: Intent = Intent().apply {
                 action = Intent.ACTION_SEND
                 putExtra(Intent.EXTRA_STREAM, media.uri)
-                type = contentResolverInterface.getMediaType(media.uri)
+                type = mediaSourceInterface.getMediaType(media.uri)
             }
             startActivity(Intent.createChooser(shareIntent, null))
         }

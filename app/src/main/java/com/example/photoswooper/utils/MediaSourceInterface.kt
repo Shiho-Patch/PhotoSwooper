@@ -15,8 +15,10 @@ import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Log
+import androidx.annotation.DrawableRes
 import androidx.core.app.ActivityCompat.startIntentSenderForResult
 import androidx.exifinterface.media.ExifInterface
+import com.example.photoswooper.R
 import com.example.photoswooper.data.BooleanPreference
 import com.example.photoswooper.data.IntPreference
 import com.example.photoswooper.data.database.MediaStatusDao
@@ -40,7 +42,14 @@ val DELETE_FILE_REQUEST_CODE = 102
 /** Intent request code used by android versions > 11 */
 val DELETE_FILE_GROUP_REQUEST_CODE = 100
 
-class ContentResolverInterface(
+/** The location media is being interacted from */
+enum class MediaSource(val displauName: String, @param:DrawableRes  val icon: Int) {
+    MEDIASTORE("On-device", R.drawable.device_mobile),
+    IMMICH("Immich", R.drawable.immich_logo),
+}
+
+//** Class providing functions to interact with the source of media files (e.g. Immich, local MediaStore)  */
+class MediaSourceInterface(
     private val dao: MediaStatusDao,
     private val contentResolver: ContentResolver,
     private val dataStoreInterface: DataStoreInterface, //

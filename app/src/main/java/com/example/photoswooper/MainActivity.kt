@@ -68,8 +68,8 @@ import com.example.photoswooper.ui.view.MainScreen
 import com.example.photoswooper.ui.view.Onboardingcreen
 import com.example.photoswooper.ui.viewmodels.MainViewModel
 import com.example.photoswooper.ui.viewmodels.StatsViewModel
-import com.example.photoswooper.utils.ContentResolverInterface
 import com.example.photoswooper.utils.DataStoreInterface
+import com.example.photoswooper.utils.MediaSourceInterface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -128,7 +128,7 @@ class MainActivity : AppCompatActivity() {
         // Initialise video player
         initialisePlayer()
 
-        val contentResolverInterface = ContentResolverInterface(
+        val mediaSourceInterface = MediaSourceInterface(
             dao = mediaStatusDao,
             contentResolver = contentResolver,
             dataStoreInterface = dataStoreInterface,
@@ -164,7 +164,7 @@ class MainActivity : AppCompatActivity() {
                         val savedUiState = rememberSaveable { mutableStateOf(MainUiState(isPlaying = player.isPlaying)) }
                         val savedMediaFilter = rememberSaveable { mutableStateOf<MediaFilter?>(null) }
                         mainViewModel = remember { MainViewModel(
-                            contentResolverInterface = contentResolverInterface,
+                            mediaSourceInterface = mediaSourceInterface,
                             mediaStatusDao = mediaStatusDao,
                             uiCoroutineScope = uiCoroutineScope,
                             bottomSheetScaffoldState = bottomSheetScaffoldState,
