@@ -313,7 +313,7 @@ class MainActivity : AppCompatActivity() {
         val permissionMap: Map<String, Int> = permissions.associateWith { grantResults[permissions.indexOf(it)] }
 
         /* Write access is only needed for lower android versions (< 11) which don't support MediaStore trash/delete requests */
-        val writeAccess = if (SDK_INT < Build.VERSION_CODES.Q)
+        val writeAccess = if (SDK_INT <= Build.VERSION_CODES.Q)
             permissionMap[WRITE_EXTERNAL_STORAGE] == PERMISSION_GRANTED
         else true
 
@@ -368,14 +368,9 @@ class MainActivity : AppCompatActivity() {
             // Delete a file
             in 100..102 -> {
                 if (resultCode != RESULT_CANCELED) {
-                    if (SDK_INT >= Build.VERSION_CODES.R)
-                        CoroutineScope(Dispatchers.Main).launch {
-                            mainViewModel.onDeletion(mainViewModel.getMediaToDelete().map { it.uri })
-                        }
-                    else
-                        CoroutineScope(Dispatchers.Main).launch {
-                            mainViewModel.deleteMarkedMedia() // Delete the rest if on lower android versions
-                        }
+                    CoroutineScope(Dispatchers.Main).launch {
+                        mainViewModel.onDeletion(mainViewModel.getMediaToDelete().map { it.uri })
+                    }
                 }
                 else
                     CoroutineScope(Dispatchers.Main).launch {
@@ -414,7 +409,7 @@ fun checkPermissions(
     //  reselection on each app launch")
 
     /* Check write permissions if android version doesn't support MediaStore delete/trash requests */
-    if (SDK_INT < Build.VERSION_CODES.Q && ContextCompat.checkSelfPermission(
+    if (SDK_INT <= Build.VERSION_CODES.Q && ContextCompat.checkSelfPermission(
             context,
             WRITE_EXTERNAL_STORAGE
         ) != PERMISSION_GRANTED

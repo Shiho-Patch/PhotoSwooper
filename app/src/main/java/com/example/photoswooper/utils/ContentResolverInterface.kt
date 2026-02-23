@@ -7,7 +7,6 @@
 package com.example.photoswooper.utils
 
 import android.app.Activity
-import android.app.RecoverableSecurityException
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.net.Uri
@@ -233,9 +232,8 @@ class ContentResolverInterface(
 
                 /* Decide album to use */
                 val album =
-                    if (fetchedAlbum.isNullOrBlank())
-                        fetchedAbsoluteFilePath.substringBeforeLast("/").substringAfterLast("/")
-                    else fetchedAlbum
+                    fetchedAlbum?.takeIf { it.isNotBlank() }
+                        ?: fetchedAbsoluteFilePath.substringBeforeLast("/").substringAfterLast("/")
 
                 // Check all conditions for media to be added, before then calling addMedia() to add it
 
@@ -434,6 +432,7 @@ class ContentResolverInterface(
             type = type,
             location = latLong,
             album = album,
+            filePath = absoluteFilePath,
             description = description,
             title = displayName,
             resolution = resolution,
@@ -479,33 +478,10 @@ class ContentResolverInterface(
 
                 // Try directly deleting files
                 try {
-                    outputtedRows = contentResolver.delete(
-                        uri, null, null
-                    )
+                    outputtedRows = contentResolver.delete(uri, null, null)
                 }
                 // Ask user for permission if app does not have required permissions to delete file
-                catch (securityException: SecurityException) {
-                    if (SDK_INT >= Build.VERSION_CODES.Q) {
-                        val recoverableSecurityException =
-                            securityException as? RecoverableSecurityException ?: throw RuntimeException(
-                                securityException.message,
-                                securityException
-                            )
-
-                        val intentSender = recoverableSecurityException.userAction.actionIntent.intentSender
-                        startIntentSenderForResult(
-                            activity,
-                            intentSender,
-                            DELETE_FILE_REQUEST_CODE,
-                            null,
-                            0,
-                            0,
-                            0,
-                            null
-                        )
-                    } else {
-                        throw RuntimeException(securityException.message, securityException)
-                    }
+                catch (_: SecurityException) {
                     outputtedRows = 0
                 }
 
@@ -516,10 +492,7 @@ class ContentResolverInterface(
                 } else {
                     Log.d("deleteMedia", "Deleted $uri ^_^")
                     deletedMediaUris.add(uri)
-                    if (SDK_INT == Build.VERSION_CODES.Q)
-                        onDelete(listOf(uri))
                 }
-
             }
             onDelete(deletedMediaUris)
         }
