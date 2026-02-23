@@ -47,11 +47,18 @@ If you would like to report a bug or request a feature, you may do so via:
 - the issues section of this git page
 - any contact method listed on [my website](https://loowiz.envs.net).
 
+## Contributing
+
+If you would like to contribute back to this project in some way, here are some things you can do:
+- Donate to the project, either through [Ko-Fi](https://ko-fi.com/loowiz) or [LiberaPay](https://liberapay.com/loowiz/)
+- [Translate](https://translate.codeberg.org/projects/photoswooper/) PhotoSwooper into your own language, so more users can enjoy this app.
+- If you're savvy enough, you may even implement a [feature](https://codeberg.org/Loowiz/PhotoSwooper/issues?q=&type=all&state=open&labels=509089&milestone=0&assignee=0&poster=0) (or fix a [bug](https://codeberg.org/Loowiz/PhotoSwooper/issues?q=&type=all&sort=relevance&labels=309760&state=open&milestone=0&project=0&assignee=0&poster=0)) yourself by [forking](https://codeberg.org/Loowiz/PhotoSwooper/fork) this repo and submitting a pull request!
+- Or even just [sending me a kind email](mailto:loowiz@envs.net) goes a long way :)
+
 ## Thanks
 - Thanks to [Phosphor Icons](https://phosphoricons.com/) for the icons used in this project
 - Thanks to [EkType](https://ektype.in/) for the beautiful Baloo 2 font, which I have personally fallen in love with
-- Thanks to [Jetbrains](https://jetbrains.com) for making [Intellij IDEA](https://www.jetbrains.com/idea/), which was 
-used, along with the Android plugin, to make this app
+- Thanks to [Jetbrains](https://jetbrains.com) for making [Intellij IDEA](https://www.jetbrains.com/idea/), which was used, along with the Android plugin, to make this app
 
 ## Legal
 
