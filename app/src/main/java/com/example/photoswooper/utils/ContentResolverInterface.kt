@@ -228,7 +228,7 @@ class ContentResolverInterface(
                     )
                 }
                 val fetchedAbsoluteFilePath = cursor.getString(absoluteFilePathColumnIndex)
-                val fetchedParentDirectory = fetchedAbsoluteFilePath.substringBeforeLast("/")
+                val parentDirectory = fetchedAbsoluteFilePath.substringBeforeLast("/").substringAfterLast("0/")
 
                 /* Decide album to use */
                 val album =
@@ -240,7 +240,8 @@ class ContentResolverInterface(
                 val foundInSession = mediaAdded.find { it.id == fetchedId } != null
                 if (foundInSession) continue
 
-                if (isDirectoryExcluded(fetchedParentDirectory, excludedDirectories)) continue
+                Log.d("MediaStore", "parent: $parentDirectory. excluded: ${excludedDirectories}. Result: ${excludedDirectories.any { parentDirectory.startsWith(it) }}")
+                if (excludedDirectories.any { parentDirectory.startsWith(it) }) continue
 
                 if (unsupportedFileExtensions.contains(fetchedDisplayName.substringAfterLast(".")))
                     continue
@@ -318,34 +319,6 @@ class ContentResolverInterface(
         }
         return numToAdd - numAdded
     }
-
-    private fun isDirectoryExcluded(parentDirectory: String, excludedDirectories: List<String>): Boolean {
-        val parentDirectorySegments = pathToSegments(parentDirectory)
-        return excludedDirectories.any { excludedDirectory ->
-            val excludedDirectorySegments = pathToSegments(excludedDirectory)
-            pathContainsSegmentSequence(parentDirectorySegments, excludedDirectorySegments)
-        }
-    }
-
-    private fun pathContainsSegmentSequence(pathSegments: List<String>, sequence: List<String>): Boolean {
-        if (sequence.isEmpty() || pathSegments.size < sequence.size) return false
-
-        for (index in 0..pathSegments.size - sequence.size) {
-            if (pathSegments.subList(index, index + sequence.size) == sequence)
-                return true
-        }
-
-        return false
-    }
-
-    private fun pathToSegments(path: String): List<String> =
-        path
-            .replace("\\", "/")
-            .trim()
-            .trim('/')
-            .lowercase()
-            .split("/")
-            .filter { it.isNotBlank() }
 
     /** Create Media data class, pass into [onAddMedia] & add to app database */
     private fun addMedia(
