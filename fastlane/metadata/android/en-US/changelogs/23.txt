@@ -1,0 +1,8 @@
+Features:
+- Exclude specific folders from being shown
+- Click on album in the info drawer to see the full file path
+- Confirm deletion dialog on devices on or below Android version 10
+
+Fixes:
+- On Android 10, you will no longer be prompted to delete each individual photo
+- Fix album of a photo/video not being displayed
