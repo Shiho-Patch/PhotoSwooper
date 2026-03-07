@@ -19,7 +19,9 @@ import androidx.core.app.ActivityCompat.startIntentSenderForResult
 import androidx.exifinterface.media.ExifInterface
 import com.example.photoswooper.data.BooleanPreference
 import com.example.photoswooper.data.IntPreference
+import com.example.photoswooper.data.StringPreference
 import com.example.photoswooper.data.database.MediaStatusDao
+import com.example.photoswooper.data.deserializeDirectoryList
 import com.example.photoswooper.data.models.Media
 import com.example.photoswooper.data.models.MediaFilter
 import com.example.photoswooper.data.models.MediaSortField
@@ -137,6 +139,9 @@ class ContentResolverInterface(
         val statisticsEnabled = dataStoreInterface.getBooleanSettingValue(
             BooleanPreference.STATISTICS_ENABLED.setting
         ).first()
+        val excludedDirectories = deserializeDirectoryList(
+            dataStoreInterface.getStringSettingValue(StringPreference.EXCLUDED_DIRECTORIES.setting).first()
+        )
 
         val mediaStoreUri = if (SDK_INT >= Build.VERSION_CODES.Q) { // Might not need the when statements? Needs testing
             when (type) {
@@ -223,14 +228,19 @@ class ContentResolverInterface(
                     )
                 }
                 val fetchedAbsoluteFilePath = cursor.getString(absoluteFilePathColumnIndex)
+                val fetchedParentDirectory = fetchedAbsoluteFilePath.substringBeforeLast("/")
 
                 /* Decide album to use */
-                val album = fetchedAlbum ?: fetchedAbsoluteFilePath.substringBeforeLast("/").substringAfterLast("/")
+                val album =
+                    fetchedAlbum?.takeIf { it.isNotBlank() }
+                        ?: fetchedAbsoluteFilePath.substringBeforeLast("/").substringAfterLast("/")
 
                 // Check all conditions for media to be added, before then calling addMedia() to add it
 
                 val foundInSession = mediaAdded.find { it.id == fetchedId } != null
                 if (foundInSession) continue
+
+                if (isDirectoryExcluded(fetchedParentDirectory, excludedDirectories)) continue
 
                 if (unsupportedFileExtensions.contains(fetchedDisplayName.substringAfterLast(".")))
                     continue
@@ -308,6 +318,34 @@ class ContentResolverInterface(
         }
         return numToAdd - numAdded
     }
+
+    private fun isDirectoryExcluded(parentDirectory: String, excludedDirectories: List<String>): Boolean {
+        val parentDirectorySegments = pathToSegments(parentDirectory)
+        return excludedDirectories.any { excludedDirectory ->
+            val excludedDirectorySegments = pathToSegments(excludedDirectory)
+            pathContainsSegmentSequence(parentDirectorySegments, excludedDirectorySegments)
+        }
+    }
+
+    private fun pathContainsSegmentSequence(pathSegments: List<String>, sequence: List<String>): Boolean {
+        if (sequence.isEmpty() || pathSegments.size < sequence.size) return false
+
+        for (index in 0..pathSegments.size - sequence.size) {
+            if (pathSegments.subList(index, index + sequence.size) == sequence)
+                return true
+        }
+
+        return false
+    }
+
+    private fun pathToSegments(path: String): List<String> =
+        path
+            .replace("\\", "/")
+            .trim()
+            .trim('/')
+            .lowercase()
+            .split("/")
+            .filter { it.isNotBlank() }
 
     /** Create Media data class, pass into [onAddMedia] & add to app database */
     private fun addMedia(

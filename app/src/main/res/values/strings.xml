@@ -56,6 +56,12 @@
     <string name="this_will_discard_items_marked_as_deleted">Warning: This will unswipe items currently marked as deleted</string>
     <string name="loop_videos">Loop video playback</string>
     <string name="loop_videos_desc">Automatically replay videos when they reach the end</string>
+    <string name="excluded_folders_title">Excluded folders</string>
+    <string name="excluded_folders_desc">Photos and videos in these folders (and their subfolders) are never shown</string>
+    <string name="excluded_folders_add_button">Add folder</string>
+    <string name="excluded_folders_hint">Tap a folder chip to remove it</string>
+    <string name="excluded_folders_choose_specific">Please choose a specific folder, not the storage root</string>
+    <string name="excluded_folders_already_added">That folder is already excluded</string>
 
     <string name="pause_current_video">Pause the current video</string>
     <string name="rewind">Rewind a configured number of seconds</string>

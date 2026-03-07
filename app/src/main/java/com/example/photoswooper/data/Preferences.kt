@@ -183,7 +183,24 @@ enum class StringPreference(val default: String, val setting: String) {
     FILTER_DIRECTORIES("", "filter_directories"),
     FILTER_SORT_FIELD(MediaSortField.RANDOM.sortOrderString, "filter_sort_field"),
     FILTER_CONTAINS_TEXT("", "filter_contains_text"),
+    EXCLUDED_DIRECTORIES("", "excluded_directories"),
 
     /**Most recent crash log*/
     CRASH_LOG("", "crash_log")
 }
+
+private const val DIRECTORY_LIST_SEPARATOR = "\n"
+
+fun serializeDirectoryList(directories: List<String>): String =
+    directories
+        .map { it.replace("\\", "/").trim().trim('/') }
+        .filter { it.isNotBlank() }
+        .distinctBy { it.lowercase() }
+        .joinToString(DIRECTORY_LIST_SEPARATOR)
+
+fun deserializeDirectoryList(serializedDirectories: String): List<String> =
+    serializedDirectories
+        .split(DIRECTORY_LIST_SEPARATOR)
+        .map { it.replace("\\", "/").trim().trim('/') }
+        .filter { it.isNotBlank() }
+        .distinctBy { it.lowercase() }

@@ -47,6 +47,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -147,6 +149,15 @@ class MainViewModel(
             _mediaFilter.collect {
                 updateSavedMediaFilter(it)
             }
+        }
+        // Auto-refresh media when excluded directories are changed in settings.
+        viewModelScope.launch {
+            dataStoreInterface.getStringSettingValue(StringPreference.EXCLUDED_DIRECTORIES.setting)
+                .drop(1) // Skip the initial value emitted on collector start.
+                .distinctUntilChanged()
+                .collect {
+                    resetAndGetNewMediaItems()
+                }
         }
     }
 
