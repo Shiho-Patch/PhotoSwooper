@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kiekjesdief</string>
-    <string name="confirm_delete">Weet je zeker dat je deze foto\'s wilt verwijderen?</string>
     <string name="confirm">Bevestigen</string>
-    <string name="show_review_dialog_again">Niet meer tonen</string>
     <string name="show_stats">Statistiekenscherm tonen</string>
     <string name="show_settings">Instellingen openen</string>
     <string name="show_review">Beoordelingsscherm openen</string>
@@ -36,7 +34,6 @@
     <string name="start_week_on_monday_desc">Schakel uit om de week op zondag te laten beginnen</string>
     <string name="swipe_retention_time">Aantal te onthouden vegen:</string>
     <string name="options_for_current_preference">Opties voor de huidige instelling</string>
-    <string name="value_for_above_preference">Waarde van bovenstaande instelling</string>
     <string name="donate">Doneren!</string>
     <string name="donate_to_loowiz">Doneren aan Loowiz!</string>
     <string name="kofi">Ko-fi</string>
@@ -79,11 +76,8 @@
     <string name="onboarding_app_desc">Bedankt voor het downloaden van Kiekjesdief! Hieronder vind je enkele instellingen die je mogelijk wilt aanpassen:</string>
     <string name="common_settings">Vaak aangepaste instellingen</string>
     <string name="common_settings_desc">Deze instellingen kunnen later worden gewijzigd</string>
-    <string name="next">Volgende</string>
-    <string name="end_tutorial">Rondleiding afsluiten</string>
     <string name="start_tutorial">Rondleiding starten</string>
     <string name="skip">Overslaan</string>
-    <string name="previous">Vorige</string>
     <string name="tutorial_swipe_right_title">Veeg naar rechts om foto\'s/video\'s te behouden</string>
     <string name="tutorial_swipe_right_desc">Items die je naar rechts veegt, worden behouden.</string>
     <string name="tutorial_swipe_left_title">Veeg naar links om foto\'s/video\'s te verwijderen</string>
@@ -128,8 +122,6 @@
     <string name="create_issue_url">https://codeberg.org/Loowiz/PhotoSwooper/issues/new</string>
     <string name="restart_photoswooper">Kiekjesdief herstarten</string>
     <string name="go_to_permission_settings">Rechteninstellingen openen</string>
-    <string name="the_file_is_empty">Dit bestand is blanco</string>
-    <string name="unable_to_load_image">Deze foto kan niet worden getoond</string>
     <string name="reset_zoom">Oorspronkelijk zoomniveau</string>
     <string name="donate_to_loowiz_desc">Hoi, ik ben Loowiz!\n\n Het maken en onderhouden van Kiekjesdief kost een hoop tijd in inspanning. Niet dat ik het niet leuk vind, hoor — in tegendeel! Maar een donatie zou zeker prettig zijn. :)\n\nDaarnaast geeft een donatie me het gevoel dat mensen mijn werk waarderen. Bovendien ben ik een armlastige student, hehe. \n\nAls je overweegt een donatie te doen, is Ko-fi verreweg het makkelijkst, vanwege de mogelijkheid om eenmalig te doneren en de leuke vormgeving. Doneren via LiberaPay is ook mogelijk. Die dienst is open source, maar ondersteunt wel alleen doorlopende donaties.\n\nWil je niet doneren? Geen zorgen: ik vind je nog steeds lief en hoop dat je veel plezier hebt van mijn app!</string>
 </resources>

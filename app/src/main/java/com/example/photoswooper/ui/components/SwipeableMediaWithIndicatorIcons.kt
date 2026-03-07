@@ -384,7 +384,7 @@ fun SwipeableMediaWithIndicatorIcons(
                         ) {
                             Text(
                                 text = buildAnnotatedString {
-                                    append("PhotoSwooper was unable to load this file with error:\n")
+                                    append(stringResource(R.string.unable_to_load_file_with_error))
                                     pushStyle(SpanStyle(fontFamily = FontFamily.Monospace))
                                     append(currentMediaItem.decodingError)
                                     pop()
@@ -395,7 +395,7 @@ fun SwipeableMediaWithIndicatorIcons(
                             )
                             if (viewModel.getCurrentMedia()?.size == 0L)
                                 Text(
-                                    text = "This was likely because the file is empty",
+                                    text = stringResource(R.string.this_was_likely_because_the_file_is_empty),
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.error,
