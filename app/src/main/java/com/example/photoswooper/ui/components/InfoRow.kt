@@ -102,11 +102,12 @@ fun InfoRow(
             iconPainterId = R.drawable.books,
             value = currentMedia?.album,
             action = {
-                Toast.makeText(
-                    context,
-                    currentMedia?.filePath,
-                    Toast.LENGTH_LONG
-                ).show()
+                if (currentMedia?.filePath != null)
+                    Toast.makeText(
+                        context,
+                        "/${currentMedia.filePath.substringAfterLast("0/").substringBeforeLast("/")}",
+                        Toast.LENGTH_LONG
+                    ).show()
             }
         ),
         InfoData(
