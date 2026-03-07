@@ -721,7 +721,7 @@ fun ExcludedDirectoriesPreferenceEditor(
                         ).show()
                     }
                     else {
-                        val alreadyAdded = excludedDirectories.any {
+                        val alreadyAdded = displayedExcludedDirectories.any {
                             it.equals(selectedDirectory, ignoreCase = true)
                         }
                         if (alreadyAdded) {
