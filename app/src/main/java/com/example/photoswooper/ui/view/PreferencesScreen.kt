@@ -11,6 +11,7 @@ import android.icu.util.Calendar
 import android.net.Uri
 import android.os.Build
 import android.os.Build.VERSION.SDK_INT
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -34,13 +35,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -95,7 +99,11 @@ import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
 
-enum class PreferencesCategory(@param:StringRes val titleStringId: Int, @param:StringRes val descriptionStringId: Int, @param:DrawableRes val iconDrawableId: Int) {
+enum class PreferencesCategory(
+    @param:StringRes val titleStringId: Int,
+    @param:StringRes val descriptionStringId: Int,
+    @param:DrawableRes val iconDrawableId: Int
+) {
     BEHAVIOUR(R.string.prefs_behaviour_title, R.string.prefs_behaviour_desc, R.drawable.navigation_arrow),
     APPEARANCE(R.string.prefs_appearance_title, R.string.prefs_appearance_desc, R.drawable.paint_brush_broad),
     STATISTICS(R.string.statistics, R.string.prefs_statistics_desc, R.drawable.chart),
@@ -107,7 +115,9 @@ enum class PreferencesCategory(@param:StringRes val titleStringId: Int, @param:S
 
 @Composable
 fun PreferencesScreen(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    userHasSwipedInSession: Boolean,
+    resetSessionAndFetchMedia: () -> Unit
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -128,7 +138,7 @@ fun PreferencesScreen(
             modifier = Modifier.clickable {
                 currentCategory = null
                 if (SDK_INT >= 30)
-                   view.performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+                    view.performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
             }
         )
     }
@@ -150,7 +160,7 @@ fun PreferencesScreen(
                         newValue = Calendar.getInstance().timeInMillis,
                         setting = LongPreference.TUTORIAL_START_TIME.setting
                     )
-                    val intent: Intent = Intent(context, MainActivity::class.java)
+                    val intent = Intent(context, MainActivity::class.java)
                     context.startActivity(intent)
                     exitProcess(0)
                 }
@@ -180,7 +190,7 @@ fun PreferencesScreen(
                             Spring.DampingRatioNoBouncy,
                             Spring.StiffnessMedium
                         ),
-                        targetOffsetX = {-it}
+                        targetOffsetX = { -it }
                     ) + fadeOut()
                 )
             else
@@ -189,7 +199,7 @@ fun PreferencesScreen(
                         Spring.DampingRatioNoBouncy,
                         Spring.StiffnessMedium
                     ),
-                    initialOffsetX = {-it/2}
+                    initialOffsetX = { -it / 2 }
                 ) + fadeIn()).togetherWith(
                     slideOutHorizontally(
                         spring(
@@ -259,6 +269,8 @@ fun PreferencesScreen(
                     )
                     ExcludedDirectoriesPreferenceEditor(
                         dataStoreInterface = dataStoreInterface,
+                        userHasSwipedInSession = userHasSwipedInSession,
+                        resetSessionAndFetchNewMedia = { resetSessionAndFetchMedia() },
                     )
                     /* Pause background media when video starts playing */
                     BooleanPreferenceEditor(
@@ -469,7 +481,10 @@ fun DonationDialog(
                     modifier = Modifier
                         .size(dimensionResource(R.dimen.xsmall_icon))
                 )
-                Text(stringResource(R.string.dismiss), Modifier.padding(start = dimensionResource(R.dimen.padding_small)),)
+                Text(
+                    stringResource(R.string.dismiss),
+                    Modifier.padding(start = dimensionResource(R.dimen.padding_small)),
+                )
             }
         }
     }
@@ -513,7 +528,7 @@ fun ConfirmRestartTutorialDialog(
                 ),
                 textAlign = TextAlign.Center
             )
-            FlowRow (
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = dimensionResource(R.dimen.padding_medium)),
@@ -584,7 +599,7 @@ private fun RestartRequiredDialog(
                 textAlign = TextAlign.Center
             )
 
-            FlowRow (
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth(),
 //                    .padding(horizontal = dimensionResource(R.dimen.padding_medium)),
@@ -649,8 +664,15 @@ fun FooterItem(
     }
 }
 
+/** Composable to edit the excluded directories preference
+ *
+ * @param userHasSwipedInSession True when the user has swiped on photos in the current session
+ * @param resetSessionAndFetchNewMedia A function that will fetch new media for the current session, undoing "delete" swipes
+ * */
 @Composable
 fun ExcludedDirectoriesPreferenceEditor(
+    userHasSwipedInSession: Boolean,
+    resetSessionAndFetchNewMedia: () -> Unit,
     dataStoreInterface: DataStoreInterface
 ) {
     val context = LocalContext.current
@@ -671,109 +693,291 @@ fun ExcludedDirectoriesPreferenceEditor(
         }
     }
 
-    val folderPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { result ->
-        if (result != null) {
-            val selectedDirectory = Uri.decode(result.toString()).substringAfterLast(":").trim().trim('/')
+    var showManageExcludedDirectoriesDialog by rememberSaveable { mutableStateOf(false) }
+    var showApplyChangesDialog by rememberSaveable { mutableStateOf(false) }
 
-            if (selectedDirectory.isBlank()) {
-                if (SDK_INT >= Build.VERSION_CODES.R)
-                    view.performHapticFeedback(HapticFeedbackConstants.REJECT)
-                Toast.makeText(
-                    context,
-                    R.string.excluded_folders_choose_specific,
-                    Toast.LENGTH_SHORT
-                ).show()
-                return@rememberLauncherForActivityResult
-            }
-
-            val alreadyAdded = excludedDirectories.any { it.equals(selectedDirectory, ignoreCase = true) }
-            if (alreadyAdded) {
-                Toast.makeText(
-                    context,
-                    R.string.excluded_folders_already_added,
-                    Toast.LENGTH_SHORT
-                ).show()
-            } else {
-                updateExcludedDirectories(excludedDirectories + selectedDirectory)
-                if (SDK_INT >= Build.VERSION_CODES.R)
-                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-            }
-        }
-    }
-
-    ListItem(
-        leadingContent = {
-            Icon(
-                painter = painterResource(R.drawable.books),
-                contentDescription = null
-            )
-        },
-        headlineContent = { Text(stringResource(R.string.excluded_folders_title)) },
-        supportingContent = {
-            Column(
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
-            ) {
-                Text(stringResource(R.string.excluded_folders_desc))
-                OutlinedButton(
-                    onClick = {
-                        folderPickerLauncher.launch(null)
+    // Dialog which shows on press of the "Manage folders" button
+    if (showManageExcludedDirectoriesDialog)
+        Dialog(
+            onDismissRequest = { showManageExcludedDirectoriesDialog = false },
+        ) {
+            var displayedExcludedDirectories by rememberSaveable { mutableStateOf(excludedDirectories) }
+            val folderPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocumentTree()
+            ) { result ->
+                if (result != null) {
+                    val selectedDirectory = Uri.decode(result.toString()).substringAfterLast(":")
+                    Log.i(
+                        "Preferences",
+                        "User has chosen directory to exclude. directory is $selectedDirectory"
+                    )
+                    if (selectedDirectory.isBlank()) {
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                        Toast.makeText(
+                            context,
+                            R.string.excluded_folders_choose_specific,
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.books),
-                        contentDescription = null,
-                        modifier = Modifier.size(dimensionResource(R.dimen.small_icon))
-                    )
-                    Text(
-                        stringResource(R.string.excluded_folders_add_button),
-                        modifier = Modifier.padding(start = dimensionResource(R.dimen.padding_small))
-                    )
+                    else {
+                        val alreadyAdded = displayedExcludedDirectories.any {
+                            it.equals(selectedDirectory, ignoreCase = true)
+                        }
+                        if (alreadyAdded) {
+                            Toast.makeText(
+                                context,
+                                R.string.excluded_folders_already_added,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            displayedExcludedDirectories = displayedExcludedDirectories.plus(selectedDirectory)
+                            if (SDK_INT >= Build.VERSION_CODES.R)
+                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        }
+                    }
                 }
-                if (excludedDirectories.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.excluded_folders_hint),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_xsmall)),
-                        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_xsmall)),
-                        maxItemsInEachRow = 1
+            }
+
+            Card {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_xsmall)),
+                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium))
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .padding(bottom = dimensionResource(R.dimen.padding_medium))
+                            .fillMaxWidth()
                     ) {
-                        for (directory in excludedDirectories) {
-                            InputChip(
-                                selected = true,
+                        Icon(
+                            painter = painterResource(R.drawable.folder_dashed),
+                            contentDescription = null,
+                        )
+                        Spacer(Modifier.width(dimensionResource(R.dimen.padding_small)))
+                        Text(
+                            stringResource(R.string.manage_excluded_folders),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    }
+                    if (displayedExcludedDirectories.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.excluded_folders_remove_hint),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    else {
+                        Text(
+                            stringResource(R.string.excluded_folders_add_hint),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.Start,
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .fillMaxWidth()
+                        ) {
+                            for (directory in displayedExcludedDirectories) {
+                                InputChip(
+                                    selected = true,
+                                    onClick = {
+                                        displayedExcludedDirectories = displayedExcludedDirectories.minus(directory)
+                                        if (SDK_INT >= Build.VERSION_CODES.R)
+                                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.folder),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(dimensionResource(R.dimen.xsmall_icon))
+                                        )
+                                    },
+                                    label = { Text(directory) },
+                                    trailingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.x),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(dimensionResource(R.dimen.xsmall_icon))
+                                        )
+                                    },
+                                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_xsmall))
+                                )
+                            }
+                            AssistChip(
                                 onClick = {
-                                    updateExcludedDirectories(excludedDirectories.filterNot {
-                                        it.equals(directory, ignoreCase = true)
-                                    })
-                                    if (SDK_INT >= Build.VERSION_CODES.R)
-                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    folderPickerLauncher.launch(null)
                                 },
-                                label = { Text(directory) },
                                 leadingIcon = {
                                     Icon(
-                                        painter = painterResource(R.drawable.books),
+                                        painter = painterResource(R.drawable.folder_plus),
                                         contentDescription = null,
                                         modifier = Modifier.size(dimensionResource(R.dimen.xsmall_icon))
                                     )
                                 },
-                                trailingIcon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.x),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(dimensionResource(R.dimen.xsmall_icon))
-                                    )
-                                }
+                                label = {
+                                    Text(stringResource(R.string.add_folder))
+                                },
+                                modifier = Modifier.padding(dimensionResource(R.dimen.padding_xsmall))
+
+                            )
+                        }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        OutlinedButton(
+                            onClick = { showManageExcludedDirectoriesDialog = false },
+                            modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+                        ) {
+                            Text(
+                                stringResource(R.string.cancel),
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (SDK_INT >= Build.VERSION_CODES.R)
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                val directoriesHaveChanged = displayedExcludedDirectories != excludedDirectories
+                                updateExcludedDirectories(displayedExcludedDirectories)
+                                showManageExcludedDirectoriesDialog = false
+                                if (!directoriesHaveChanged) { return@Button }
+                                else if (userHasSwipedInSession)
+                                    showApplyChangesDialog = true
+                                else
+                                    resetSessionAndFetchNewMedia()
+                            },
+                            modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+                        ) {
+                            Text(
+                                stringResource(R.string.apply),
                             )
                         }
                     }
                 }
             }
         }
+
+    // Dialog which shows when user has changed the excluded albums, and they have swiped on photos in the current session
+    if (showApplyChangesDialog)
+        FetchNewMediaDialog(
+            fetchNewMedia = { resetSessionAndFetchNewMedia() },
+            onDismissRequest = { showApplyChangesDialog = false }
+        )
+
+    ListItem(
+        leadingContent = {
+            Icon(
+                painter = painterResource(R.drawable.folder_dashed),
+                contentDescription = null
+            )
+        },
+        headlineContent = { Text(stringResource(R.string.excluded_folders_title)) },
+        trailingContent = {
+            // Manage excluded folders button
+            OutlinedButton(
+                onClick = {
+                    showManageExcludedDirectoriesDialog = true
+                }
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.folder),
+                    contentDescription = null,
+                    modifier = Modifier.size(dimensionResource(R.dimen.small_icon))
+                )
+                Text(
+                    stringResource(R.string.manage),
+                    modifier = Modifier.padding(start = dimensionResource(R.dimen.padding_small))
+                )
+            }
+        },
+        supportingContent = {
+            Column(
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+            ) {
+                Text(stringResource(R.string.excluded_folders_desc))
+            }
+        },
+        modifier = Modifier.clickable { // Allows user to click on the whole row to manage excluded folders
+            showManageExcludedDirectoriesDialog = true
+        }
     )
+}
+
+@Composable
+fun FetchNewMediaDialog(
+    fetchNewMedia: () -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    val view = LocalView.current
+
+    Dialog(
+        onDismissRequest = { onDismissRequest() }
+    ) {
+        Card(
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(dimensionResource(R.dimen.padding_medium)),
+        ) {
+            Text(
+                stringResource(R.string.refetch_required_for_preference),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(
+                    top = dimensionResource(R.dimen.padding_medium),
+                    bottom = dimensionResource(R.dimen.padding_small),
+                    start = dimensionResource(R.dimen.padding_medium),
+                    end = dimensionResource(R.dimen.padding_medium)
+                ),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                stringResource(R.string.this_will_discard_items_marked_as_deleted),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(
+                    top = dimensionResource(R.dimen.padding_small),
+                    bottom = dimensionResource(R.dimen.padding_small),
+                    start = dimensionResource(R.dimen.padding_medium),
+                    end = dimensionResource(R.dimen.padding_medium)
+                ),
+                textAlign = TextAlign.Center
+            )
+
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth(),
+//                    .padding(horizontal = dimensionResource(R.dimen.padding_medium)),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        onDismissRequest()
+                    },
+                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+                ) {
+                    Text(stringResource(R.string.continue_swiping))
+                }
+                Button(
+                    onClick = {
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        fetchNewMedia()
+                        onDismissRequest()
+                    },
+                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+                ) {
+                    Text(stringResource(R.string.fetch_new_photos))
+                }
+            }
+        }
+    }
 }
 
 /** Composable function containing a list item that displays info about a boolean preference, and a switch to toggle it
@@ -997,12 +1201,14 @@ fun IntPreferenceEditorDropdownOptions(
     val view = LocalView.current
 
     val preferenceValue by dataStoreInterface.getIntSettingValue(preference.setting).collectAsState(0)
-    var selectedChoice by remember { mutableStateOf(
-        if (preferenceValue in choiceValues)
-            choiceTitles[choiceValues.indexOf(preferenceValue)]
-        else
-            "Custom"
-    ) }
+    var selectedChoice by remember {
+        mutableStateOf(
+            if (preferenceValue in choiceValues)
+                choiceTitles[choiceValues.indexOf(preferenceValue)]
+            else
+                "Custom"
+        )
+    }
     var customValue by remember { mutableStateOf(preferenceValue.toString()) }
 
     // Update displayed values when the preference's value changes (value on start-up is not correct so needs to be updated)
@@ -1088,4 +1294,5 @@ fun IntPreferenceEditorDropdownOptions(
                 modifier = Modifier
             )
         }
-    }}
+    }
+}

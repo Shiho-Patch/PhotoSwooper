@@ -50,6 +50,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,7 @@ import androidx.compose.ui.window.Dialog
 import com.example.photoswooper.R
 import com.example.photoswooper.data.BooleanPreference
 import com.example.photoswooper.data.StringPreference
+import com.example.photoswooper.data.deserializeDirectoryList
 import com.example.photoswooper.data.models.MediaFilter
 import com.example.photoswooper.data.models.MediaSortField
 import com.example.photoswooper.data.models.MediaType
@@ -76,6 +78,7 @@ import com.example.photoswooper.utils.DataStoreInterface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.math.RoundingMode
 import kotlin.math.pow
@@ -90,6 +93,7 @@ fun FilterDialog(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val uiCoroutineScope = rememberCoroutineScope()
     val reduceAnimations by DataStoreInterface(context.dataStore)
         .getBooleanSettingValue(BooleanPreference.REDUCE_ANIMATIONS.setting).collectAsState(false)
 
@@ -116,9 +120,29 @@ fun FilterDialog(
     // Activity launcher to request user to select directory / album
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { result ->
         if (result != null) {
-            val decodedDirectoryUri = Uri.decode(result.toString())
-            Log.i("Filters", "User has chosen album to filter. directory is ${decodedDirectoryUri.substringAfterLast(":")}")
-            filterDialogViewModel.updateDirectory(decodedDirectoryUri.substringAfterLast(":"))
+            CoroutineScope(Dispatchers.IO).launch {
+                val excludedDirectories = deserializeDirectoryList(
+                    DataStoreInterface(context.dataStore)
+                        .getStringSettingValue(StringPreference.EXCLUDED_DIRECTORIES.setting).first()
+                )
+                val decodedDirectoryUri = Uri.decode(result.toString()).substringAfterLast(":")
+                Log.i("Filters", "User has chosen album to filter. directory is $decodedDirectoryUri")
+
+                if (excludedDirectories.any { decodedDirectoryUri.startsWith(it) }) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                        view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                        uiCoroutineScope.launch {
+                            Toast.makeText(
+                                context,
+                                R.string.directory_excluded_in_settings,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                }
+                else {
+                    filterDialogViewModel.updateDirectory(decodedDirectoryUri)
+                }
+            }
         }
     }
 
@@ -176,7 +200,7 @@ fun FilterDialog(
                     )
                     Text(
                         "Filters",
-                        style = MaterialTheme.typography.titleLarge.copy(),
+                        style = MaterialTheme.typography.titleLarge,
                     )
                 }
                 // Type

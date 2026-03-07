@@ -53,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.photoswooper.R
 import com.example.photoswooper.data.BooleanPreference
+import com.example.photoswooper.data.models.MediaStatus
 import com.example.photoswooper.dataStore
 import com.example.photoswooper.ui.viewmodels.MainViewModel
 import com.example.photoswooper.ui.viewmodels.StatsViewModel
@@ -242,8 +243,8 @@ fun TabbedSheetContent(
                     )
             },
             modifier = Modifier.fillMaxHeight(fractionOfScreenForContent) // Prevents bottom sheet drag handle being hidden by status bar due to height
-        ) {
-            when (it) {
+        ) { tabIndex ->
+            when (tabIndex) {
                 TabIndex.REVIEW.ordinal -> {
                     ReviewScreen(mainViewModel)
                 }
@@ -258,7 +259,11 @@ fun TabbedSheetContent(
                 }
 
                 TabIndex.SETTINGS.ordinal -> {
-                    PreferencesScreen()
+                    val mainUiState by mainViewModel.uiState.collectAsState()
+                    PreferencesScreen(
+                        userHasSwipedInSession = mainUiState.mediaItems.any { it.status != MediaStatus.UNSET },
+                        resetSessionAndFetchMedia = { CoroutineScope(Dispatchers.IO).launch { mainViewModel.resetAndGetNewMediaItems() } }
+                    )
                 }
             }
         }

@@ -190,17 +190,12 @@ enum class StringPreference(val default: String, val setting: String) {
 }
 
 private const val DIRECTORY_LIST_SEPARATOR = "\n"
-
 fun serializeDirectoryList(directories: List<String>): String =
     directories
-        .map { it.replace("\\", "/").trim().trim('/') }
         .filter { it.isNotBlank() }
-        .distinctBy { it.lowercase() }
         .joinToString(DIRECTORY_LIST_SEPARATOR)
 
 fun deserializeDirectoryList(serializedDirectories: String): List<String> =
-    serializedDirectories
-        .split(DIRECTORY_LIST_SEPARATOR)
-        .map { it.replace("\\", "/").trim().trim('/') }
-        .filter { it.isNotBlank() }
-        .distinctBy { it.lowercase() }
+    if (serializedDirectories != StringPreference.EXCLUDED_DIRECTORIES.default)
+        serializedDirectories.split(DIRECTORY_LIST_SEPARATOR)
+    else emptyList()
