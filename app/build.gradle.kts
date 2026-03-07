@@ -23,8 +23,8 @@ android {
         applicationId = "com.example.photoswooper"
         minSdk = 24
         targetSdk = 36
-        versionCode = 22
-        versionName = "2026.3.1_beta1"
+        versionCode = 23
+        versionName = "2026.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
