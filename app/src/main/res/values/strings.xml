@@ -1,8 +1,6 @@
 <resources>
     <string name="app_name">PhotoSwooper</string>
-    <string name="confirm_delete">Are you sure you want to delete these photos?</string>
     <string name="confirm">Confirm</string>
-    <string name="show_review_dialog_again">Don\'t show this screen again</string>
     <string name="show_stats">Show statistics screen</string>
     <string name="show_settings">Show settings screen</string>
     <string name="show_review">Show review screen</string>
@@ -17,8 +15,6 @@
     <string name="prefs_behaviour_title">Behaviour</string>
     <string name="prefs_behaviour_desc">How the app manages your photos and generally behaves</string>
     <string name="prefs_statistics_desc"><![CDATA[How the app gathers & displays statistics]]></string>
-    <string name="prefs_backup_restore_title">Backup &amp; Restore</string>
-    <string name="prefs_backup_restore_desc">Backup/restore app data, like statistics &amp; swiped items</string>
     <string name="num_photos_per_stack">Number of photos before reset</string>
     <string name="permanently_delete">Permanently delete photos</string>
     <string name="permanently_delete_desc">If disabled, your phone\'s trash will be used, typically deleting the photo</string>
@@ -38,7 +34,6 @@
     <string name="start_week_on_monday_desc">If disabled, the start of the week is displayed as sunday</string>
     <string name="swipe_retention_time">Remember swipes for:</string>
     <string name="options_for_current_preference">Options for current preference</string>
-    <string name="value_for_above_preference">Value for above preference</string>
     <string name="donate">Donate!</string>
     <string name="donate_to_loowiz">Donate to Loowiz!</string>
     <string name="donate_to_loowiz_desc">Hi, I\'m Loowiz!\n\n
@@ -53,13 +48,17 @@
     <string name="restart_later">Restart later</string>
     <string name="restart_now">Restart now</string>
     <string name="restart_required_for_preference">To apply this preference PhotoSwooper must be restarted</string>
+    <string name="refetch_required_for_preference">To apply this preference a new set of photos &amp; videos must be fetched</string>
     <string name="this_will_discard_items_marked_as_deleted">Warning: This will unswipe items currently marked as deleted</string>
     <string name="loop_videos">Loop video playback</string>
     <string name="loop_videos_desc">Automatically replay videos when they reach the end</string>
     <string name="excluded_folders_title">Excluded folders</string>
     <string name="excluded_folders_desc">Photos and videos in these folders (and their subfolders) are never shown</string>
-    <string name="excluded_folders_add_button">Add folder</string>
-    <string name="excluded_folders_hint">Tap a folder chip to remove it</string>
+    <string name="add_folder">Add folder</string>
+    <string name="manage">Manage</string>
+    <string name="manage_excluded_folders">Manage excluded folders</string>
+    <string name="excluded_folders_remove_hint">Tap a folder chip to remove it</string>
+    <string name="excluded_folders_add_hint">No folders have been set to be excluded yet. Click \"Add folder\" below to add one.</string>
     <string name="excluded_folders_choose_specific">Please choose a specific folder, not the storage root</string>
     <string name="excluded_folders_already_added">That folder is already excluded</string>
 
@@ -92,12 +91,9 @@
     <string name="onboarding_app_desc">Thanks for downloading PhotoSwooper! Please check below for any settings you may want to change </string>
     <string name="common_settings">Commonly changed settings</string>
     <string name="common_settings_desc">These settings can be changed later on</string>
-    <string name="next">Next</string>
-    <string name="end_tutorial">End tutorial</string>
     <string name="start_tutorial">Start tutorial</string>
 
     <string name="skip">Skip</string>
-    <string name="previous">Previous</string>
     <string name="tutorial_swipe_right_title">Swipe right to keep photos/videos</string>
     <string name="tutorial_swipe_right_desc">Items are marked as keep when you swipe right on them.</string>
     <string name="tutorial_swipe_left_title">Swipe left to delete photos/videos</string>
@@ -126,8 +122,6 @@
     <string name="no_deleted_photos">No photos to be deleted found</string>
     <string name="no_kept_photos">No kept photos found</string>
     <string name="no_snoozed_photos">No snoozed photos found</string>
-    <string name="enable_stats">Enable statistics</string>
-    <string name="enable_stats_desc">Collect statistics about when and how much you swipe for you to look back on. This never leaves your device</string>
     <string name="press_back_again_to_exit">Press back again to exit</string>
     <string name="enable_statistics_desc">Warning: Disabling statistics also disables any custom photo retention periods</string>
     <string name="tap_again_to_dismiss">Tap again to dismiss</string>
@@ -143,7 +137,9 @@
     <string name="create_issue_url">https://codeberg.org/Loowiz/PhotoSwooper/issues/new</string>
     <string name="restart_photoswooper">Restart PhotoSwooper</string>
     <string name="go_to_permission_settings">Go to permission settings</string>
-    <string name="the_file_is_empty">the file is empty</string>
-    <string name="unable_to_load_image">PhotoSwooper was unable to display this image</string>
     <string name="reset_zoom">Reset zoom</string>
+    <string name="apply">Apply</string>
+    <string name="continue_swiping">Continue swiping</string>
+    <string name="fetch_new_photos">Fetch new media</string>
+    <string name="directory_excluded_in_settings">This directory has been excluded in settings</string>
 </resources>
