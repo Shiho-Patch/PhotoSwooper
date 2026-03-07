@@ -22,11 +22,14 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,10 +39,13 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import com.example.photoswooper.R
 import com.example.photoswooper.data.BooleanPreference
@@ -115,6 +122,15 @@ fun ReviewScreen(
         }
         else
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    var showConfirmDeletionDialog by remember { mutableStateOf(false) }
+    if (showConfirmDeletionDialog) {
+        ConfirmDeletionDialog(
+            numMediaItemsToDelete = mainViewModel.getMediaToDelete().size,
+            confirmDeletion = { mainViewModel.deleteMarkedMedia() },
+            onDismissRequest = { showConfirmDeletionDialog = false }
+        )
     }
 
     if (mainUiState.mediaItems.firstOrNull { it.status != MediaStatus.UNSET } != null)
@@ -358,7 +374,7 @@ fun ReviewScreen(
                         }
                     }
                 }
-                androidx.compose.animation.AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility (
                     visible = mainViewModel.getMediaToDelete().isNotEmpty()
                             && !reviewUiState.mediaSelectionEnabled
                             && reviewUiState.currentStatusFilter == MediaStatus.DELETE,
@@ -391,7 +407,10 @@ fun ReviewScreen(
                             onClick = {
                                 if (SDK_INT >= Build.VERSION_CODES.R)
                                     view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                mainViewModel.deleteMarkedMedia()
+                                if (SDK_INT <= Build.VERSION_CODES.Q)
+                                    showConfirmDeletionDialog = true
+                                else
+                                    mainViewModel.deleteMarkedMedia()
                                       },
                             modifier = Modifier
                                 .onGloballyPositioned {
@@ -436,4 +455,57 @@ fun ReviewScreen(
                 modifier = Modifier.padding(bottom = dimensionResource(R.dimen.padding_small))
             )
         }
+}
+
+@Composable
+fun ConfirmDeletionDialog(
+    numMediaItemsToDelete: Int,
+    confirmDeletion: () -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    val view = LocalView.current
+
+    Dialog(
+        onDismissRequest = { onDismissRequest() }
+    ) {
+        Card {
+            Text(
+                stringResource(R.string.confirm_deletion, numMediaItemsToDelete),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(
+                    top = dimensionResource(R.dimen.padding_medium),
+                    bottom = dimensionResource(R.dimen.padding_small),
+                    start = dimensionResource(R.dimen.padding_medium),
+                    end = dimensionResource(R.dimen.padding_medium)
+                ),
+                textAlign = TextAlign.Center
+            )
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth(),
+//                    .padding(horizontal = dimensionResource(R.dimen.padding_medium)),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        onDismissRequest()
+                    },
+                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+                Button(
+                    onClick = {
+                        if (SDK_INT >= Build.VERSION_CODES.R)
+                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        confirmDeletion()
+                        onDismissRequest()
+                    },
+                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
+                ) {
+                    Text(stringResource(R.string.confirm))
+                }
+            }
+        }
+    }
 }

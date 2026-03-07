@@ -92,6 +92,7 @@
     <string name="cancel_selection">Cancel selection</string>
     <string name="unswipe">Unswipe</string>
     <string name="select_all">Select all</string>
+    <string name="confirm_deletion">Are you sure you want to permanently delete %1$s files\?</string>
 
     <string name="onboarding_title">Welcome!</string>
     <string name="onboarding_app_desc">Thanks for downloading PhotoSwooper! Please check below for any settings you may want to change </string>

@@ -956,8 +956,6 @@ fun FetchNewMediaDialog(
             ) {
                 OutlinedButton(
                     onClick = {
-                        if (SDK_INT >= Build.VERSION_CODES.R)
-                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                         onDismissRequest()
                     },
                     modifier = Modifier.padding(dimensionResource(R.dimen.padding_small)),
