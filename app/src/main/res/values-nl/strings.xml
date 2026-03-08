@@ -124,19 +124,4 @@
     <string name="go_to_permission_settings">Rechteninstellingen openen</string>
     <string name="reset_zoom">Oorspronkelijk zoomniveau</string>
     <string name="donate_to_loowiz_desc">Hoi, ik ben Loowiz!\n\n Het maken en onderhouden van Kiekjesdief kost een hoop tijd in inspanning. Niet dat ik het niet leuk vind, hoor — in tegendeel! Maar een donatie zou zeker prettig zijn. :)\n\nDaarnaast geeft een donatie me het gevoel dat mensen mijn werk waarderen. Bovendien ben ik een armlastige student, hehe. \n\nAls je overweegt een donatie te doen, is Ko-fi verreweg het makkelijkst, vanwege de mogelijkheid om eenmalig te doneren en de leuke vormgeving. Doneren via LiberaPay is ook mogelijk. Die dienst is open source, maar ondersteunt wel alleen doorlopende donaties.\n\nWil je niet doneren? Geen zorgen: ik vind je nog steeds lief en hoop dat je veel plezier hebt van mijn app!</string>
-    <string name="excluded_folders_already_added"></string>
-    <string name="continue_swiping"></string>
-    <string name="fetch_new_photos"></string>
-    <string name="apply"></string>
-    <string name="excluded_folders_add_hint"></string>
-    <string name="confirm_deletion"></string>
-    <string name="directory_excluded_in_settings"></string>
-    <string name="excluded_folders_desc"></string>
-    <string name="excluded_folders_remove_hint"></string>
-    <string name="excluded_folders_title"></string>
-    <string name="refetch_required_for_preference"></string>
-    <string name="manage_excluded_folders"></string>
-    <string name="manage"></string>
-    <string name="excluded_folders_choose_specific"></string>
-    <string name="add_folder"></string>
 </resources>
